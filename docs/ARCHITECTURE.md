@@ -52,6 +52,7 @@ Original synth audio, particles/floaters, minimap + world map, settings (quality
 - Portable launcher smoke test: extracted ZIP starts a loopback server and serves the game shell without external resources ✅
 - Standalone HTML smoke test in a simulated `file://` browser: New Game → captain creation → Set Sail displays the HUD without runtime errors; save fallback reports session-only persistence when file-origin storage is blocked ✅
 - Quick Play browser demo smoke test: one click opens HUD; WASD movement to Navigator and E opens first mission dialogue without runtime errors ✅
+- Arena preview server smoke test: Vite binds to 0.0.0.0:8001 with generated preview hosts allowed; index, game modules, CSS, and offline bundle return HTTP 200 ✅
 
 ## Honest limitations / unfinished
 - 2D top-down rendering (canvas) instead of UE5 3D — no skeletal animation or full physics engine; combat "animations" are arc/particle feedback. Sailing and swell response are a deterministic 2D approximation, not a hydrodynamic simulation.

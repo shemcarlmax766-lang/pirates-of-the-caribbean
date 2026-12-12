@@ -9,12 +9,13 @@ A cinematic pirate action-adventure — **playable in the browser** (HTML5 Canva
 
 **If your browser does not run the standalone file:** download and extract `legends-of-the-seven-seas-local.zip`, then double-click `start_game.bat` on Windows. On macOS/Linux, open a terminal in the extracted folder and run `python3 run_local.py`. The launcher opens the game on a loopback-only local address; keep its terminal window open while playing. No sandbox token, public hosting, or internet access is involved. Python 3 is required.
 
-For development, open `index.html` via a local server (ES modules require http):
+For development, install the pinned dependencies and start the preview-ready Vite server:
 ```bash
-python3 -m http.server 8000
-# open http://localhost:8000
+npm install
+npm run dev
+# open http://localhost:8001
 ```
-The main menu includes **Quick Play Demo** for one-click entry into the game; walk to the Navigator and press **E** to start the first mission. Rebuild the standalone file after changing source files with `npm install` then `npm run build:offline`. Or use the Arena live preview.
+The main menu includes **Quick Play Demo** for one-click entry into the game; walk to the Navigator and press **E** to start the first mission. Rebuild the standalone file after changing source files with `npm run build:offline`. Or use the Arena live preview.
 
 ## 👁️ Camera — First-Person & Third-Person
 Press **`V`** (or the HUD *👁️ View* button, or Settings → Camera View) to switch anytime:
