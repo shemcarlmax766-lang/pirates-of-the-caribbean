@@ -51,6 +51,7 @@ Original synth audio, particles/floaters, minimap + world map, settings (quality
 - Sailing physics smoke test: headwind/downwind drive, helm response, heel, beam-swell leeway/heave, sea-state reporting, anchor hold, and reverse-to-free sandbar recovery ✅
 - Portable launcher smoke test: extracted ZIP starts a loopback server and serves the game shell without external resources ✅
 - Standalone HTML smoke test in a simulated `file://` browser: New Game → captain creation → Set Sail displays the HUD without runtime errors; save fallback reports session-only persistence when file-origin storage is blocked ✅
+- Quick Play browser demo smoke test: one click opens HUD; WASD movement to Navigator and E opens first mission dialogue without runtime errors ✅
 
 ## Honest limitations / unfinished
 - 2D top-down rendering (canvas) instead of UE5 3D — no skeletal animation or full physics engine; combat "animations" are arc/particle feedback. Sailing and swell response are a deterministic 2D approximation, not a hydrodynamic simulation.

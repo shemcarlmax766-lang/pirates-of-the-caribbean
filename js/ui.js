@@ -18,6 +18,13 @@ export class UI {
   }
   bind(){
     const g=this.game;
+    document.getElementById('btn-demo').onclick=()=>{
+      g.audio.init();
+      g.newGameState(); g.player.name='Demo Captain'; g.player.style='duelist';
+      this.hideAll(); g.state='play'; this.el.hud.style.display='block'; g.audio.startMusic();
+      this.toast('⚓ Demo started! WASD to move. Walk to the Navigator and press E to begin the first mission.');
+      this.updateHUD();
+    };
     document.getElementById('btn-continue').onclick=()=>{ g.audio.init(); const s=SaveManager.loadAuto(); if(s){ g.deserialize(s); this.hideAll(); g.state='play'; this.el.hud.style.display='block'; this.toast('⚓ Welcome back, Captain '+g.player.name); g.audio.startMusic(); } else this.toast('No save found — start a New Game.'); };
     document.getElementById('btn-new').onclick=()=>{ this.hideAll(); this.el.create.style.display='flex'; };
     document.getElementById('btn-load').onclick=()=>this.showLoad();

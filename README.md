@@ -14,7 +14,7 @@ For development, open `index.html` via a local server (ES modules require http):
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
-Rebuild the standalone file after changing source files with `npm install` then `npm run build:offline`. Or use the Arena live preview.
+The main menu includes **Quick Play Demo** for one-click entry into the game; walk to the Navigator and press **E** to start the first mission. Rebuild the standalone file after changing source files with `npm install` then `npm run build:offline`. Or use the Arena live preview.
 
 ## 👁️ Camera — First-Person & Third-Person
 Press **`V`** (or the HUD *👁️ View* button, or Settings → Camera View) to switch anytime:
