@@ -39,7 +39,7 @@ Naval combat (cannons/reload/hull/sinking), ship classes + upgrades, faction rep
 All 5 campaigns, 6 regions, 5 ship classes, all enemy types present.
 
 ### Stage 6 — Polish (partial)
-Original synth audio, particles/floaters, minimap + world map, settings (quality/volume), visual/audio incoming-threat warnings, hit-direction indicators, captain appearance customization, and persistent attribute upgrades.
+Original synth audio, particles/floaters, minimap + world map, settings (quality/volume), visual/audio incoming-threat warnings, hit-direction indicators, captain appearance customization, persistent attribute upgrades, and layered cinematic explosion effects.
 
 ## Tested
 - `node --check` on all JS modules ✅
@@ -47,6 +47,7 @@ Original synth audio, particles/floaters, minimap + world map, settings (quality
 - All menu buttons wired (no dead buttons) ✅
 - Threat-system smoke tests: enemy cannon warning/impact, melee telegraph and single-hit behavior, hit-direction state, and overlay drawing ✅
 - Captain progression smoke test: stat application, escalating purchase costs, maximum-rank enforcement, appearance rendering, and save-field presence ✅
+- Explosion smoke test: blast creation, cannonball impact/ship-sinking chains, particle bursts, flash state, and Canvas effect drawing ✅
 
 ## Honest limitations / unfinished
 - 2D top-down rendering (canvas) instead of UE5 3D — no skeletal animation, no physics engine; combat "animations" are arc/particle feedback.
