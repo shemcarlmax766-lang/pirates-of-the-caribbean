@@ -176,6 +176,31 @@ export const MISSION_TARGETS = { // {x,y} per mission id for marker + completion
   '4-1':{x:700,y:560},'4-2':{x:3100,y:1400},'4-3':{x:3100,y:1400},'4-4':{x:3100,y:1400},'4-5':{x:3100,y:1400},'4-6':{x:3100,y:1400},
   '5-1':{x:4600,y:900},'5-2':{x:4500,y:1000},'5-3':{x:4500,y:1000},'5-4':{x:4500,y:1000},'5-5':{x:4500,y:1000},'5-6':{x:4500,y:1000},
 };
+// --- SEA OBSTACLES: hazards that damage / ground / pull ships on collision ---
+export const OBSTACLE_TYPES = {
+  rock:    { name:'Sea Rock',    icon:'🪨', radius:28, dmg:18, bounce:0.5, desc:'Jagged rock. Heavy hull damage, bounces you back.' },
+  reef:    { name:'Coral Reef',  icon:'🪸', radius:38, dmg:10, bounce:0.3, drag:0.6, desc:'Shallow reef. Scrapes hull and slows you down.' },
+  sandbar: { name:'Sandbar',     icon:'🏖️', radius:42, dmg:0,  bounce:0,   ground:true, desc:'Shallow sand. No damage, but you run aground — reverse (S) to free yourself.' },
+  whirlpool:{ name:'Whirlpool',  icon:'🌀', radius:58, dmg:6,  bounce:0,   pull:true, desc:'Spinning whirlpool. Pulls you in and batters the hull — sail out fast!' },
+  wreck:   { name:'Sunken Wreck',icon:'🛳️', radius:32, dmg:12, bounce:0.4, desc:'Half-sunken hull. Solid impact, medium damage.' },
+  mine:    { name:'Naval Mine',  icon:'💣', radius:20, dmg:28, bounce:0,   explode:true, desc:'Iron Coast naval mine. Explodes on contact — one use only.' },
+};
+export const OBSTACLE_SPAWNS = [
+  // harbour -> Emerald Isles lane
+  {type:'rock',x:1150,y:550},{type:'reef',x:1250,y:700},{type:'sandbar',x:1080,y:800},{type:'rock',x:1350,y:450},
+  // Emerald Isles -> Dead Waters lane
+  {type:'whirlpool',x:2300,y:600},{type:'rock',x:2450,y:750},{type:'wreck',x:2200,y:450},{type:'reef',x:2550,y:500},
+  // Dead Waters -> Iron Coast lane
+  {type:'mine',x:3000,y:1000},{type:'mine',x:3150,y:1100},{type:'rock',x:2900,y:1150},{type:'whirlpool',x:3300,y:950},
+  // harbour -> Forgotten Coast lane
+  {type:'reef',x:1100,y:1300},{type:'rock',x:1250,y:1150},{type:'sandbar',x:1000,y:1500},{type:'wreck',x:1350,y:1400},
+  // Forgotten Coast -> Iron Coast lane
+  {type:'rock',x:2400,y:1400},{type:'mine',x:2550,y:1250},{type:'reef',x:2650,y:1500},
+  // Abyss approach (dangerous)
+  {type:'whirlpool',x:3900,y:900},{type:'rock',x:4050,y:750},{type:'mine',x:3950,y:1100},{type:'wreck',x:4150,y:950},{type:'reef',x:3800,y:1200},
+  // open-water scatter
+  {type:'rock',x:1800,y:1000},{type:'whirlpool',x:2000,y:200},{type:'sandbar',x:3400,y:300},{type:'rock',x:3600,y:1600},{type:'reef',x:800,y:1000},
+];
 export const ENEMY_TYPES = {
   pirate:{ name:'Dock Pirate', hp:40, dmg:8, speed:1.0, gold:15, color:'#c0392b' },
   soldier:{ name:'Royal Soldier', hp:60, dmg:12, speed:1.05, gold:25, color:'#2471a3' },

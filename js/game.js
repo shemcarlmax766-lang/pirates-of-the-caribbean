@@ -1,6 +1,6 @@
 // LEGENDS OF THE SEVEN SEAS — Core Game Engine (modular systems in one runtime)
 // Systems: Player, Combat, Ship/Sailing, Naval, Quests, NPC, World, Weather, Day/Night
-import { CAMPAIGNS, ALL_MISSIONS, ITEMS, SHIP_CLASSES, FACTIONS, COMBAT_STYLES, NPC_DEFS, REGIONS, ENEMY_TYPES, CREW_TYPES, BOUNTIES, VAULTS, LADDERS, WRECKS, MISSION_TARGETS, SWORD_TECHNIQUES, COMBO_CHAIN } from './data.js';
+import { CAMPAIGNS, ALL_MISSIONS, ITEMS, SHIP_CLASSES, FACTIONS, COMBAT_STYLES, NPC_DEFS, REGIONS, ENEMY_TYPES, CREW_TYPES, BOUNTIES, VAULTS, LADDERS, WRECKS, MISSION_TARGETS, SWORD_TECHNIQUES, COMBO_CHAIN, OBSTACLE_TYPES, OBSTACLE_SPAWNS } from './data.js';
 import { AudioManager } from './audio.js';
 import { SaveManager } from './save.js';
 
@@ -24,6 +24,7 @@ export class Game {
   newGameState(){
     this.player={ name:'Wanderer', style:'duelist', x:620, y:620, vx:0, vy:0, hp:100, maxHp:100, stamina:100, maxStamina:100, gold:100, level:1, xp:0, angle:0, blocking:false, dodging:0, attackCd:0, combo:0, comboTimer:0, comboStep:0, lockOn:null, facing:1, onShip:false, swimming:false, dead:false, parryUntil:0, riposteReady:false, shadowReady:false, swordTrail:0, swingAnim:0 };
     this.swordSkills=[]; this.crew=[]; this.bounty=null; this.missionNavalKills=0; this.missionKills=0; this.anchored=false; this.cannonPower=1; this.boarding=null; this.dummy={x:540,y:680,hp:9999,respawn:0}; this.laddersUsed=[]; this.wrecksLooted=[]; this.vaultsClaimed=[]; this.encounterTimer=45;
+    this.obstacles=[]; this.grounded=false; this.obstacleWarnCd=0; this.spawnObstacles();
     this.inventory=['rusty_sword','rum']; this.equipped={ sword:'rusty_sword', pistol:null, clothing:null };
     this.shipsOwned=['sloop']; this.currentShip='sloop';
     this.ship={ x:900, y:700, angle:0, speed:0, sail:0, hull:60, maxHull:60, cannonCd:0, reload:0, anchored:false };
@@ -31,6 +32,69 @@ export class Game {
     this.quests={ currentIndex:0, active:null, completed:[], kills:0, navalKills:0, treasuresFound:0, relics:[] };
     this.discovered=['harbour']; this.decisions=[];
     this.slot=1; this.spawnWorld();
+  }
+  spawnObstacles(){
+    this.obstacles=OBSTACLE_SPAWNS.map((o,i)=>({ ...o, id:'obs'+i, radius:OBSTACLE_TYPES[o.type].radius, hitCd:0, dead:false, spin:Math.random()*6.28 }));
+  }
+  obstacleWarning(){
+    // nearest obstacle ahead within warning range (Lookout crew sees further)
+    const warnRange=this.crew.includes('lookout')?380:260;
+    let best=null,bd=1e9;
+    for(const o of this.obstacles){ if(o.dead) continue; const d=Math.hypot(o.x-this.ship.x,o.y-this.ship.y); if(d<warnRange&&d<bd){ bd=d; best=o; } }
+    return best?{o:best,d:bd}:null;
+  }
+  checkObstacleCollisions(dt){
+    const s=this.ship, SHIP_R=30;
+    this.obstacleWarnCd=Math.max(0,this.obstacleWarnCd-dt);
+    this.grounded=false;
+    for(const o of this.obstacles){
+      if(o.dead) continue;
+      o.hitCd=Math.max(0,o.hitCd-dt); o.spin+=dt*(o.type==='whirlpool'?3:0.5);
+      const dx=s.x-o.x, dy=s.y-o.y, d=Math.hypot(dx,dy)||1, minD=SHIP_R+o.radius;
+      const t=OBSTACLE_TYPES[o.type];
+      // whirlpool pull (works even before contact)
+      if(t.pull && d<o.radius+90){
+        const pull=(1-d/(o.radius+90))*140;
+        s.x-=dx/d*pull*dt; s.y-=dy/d*pull*dt; s.angle+=dt*1.2; // spin!
+        if(d<o.radius*0.45){ s.hull-=t.dmg*dt*2; this.shake=Math.max(this.shake,3); if(this.obstacleWarnCd<=0){ this.obstacleWarnCd=2; this.ui.toast('🌀 Whirlpool! Sail out — hull taking damage!'); } }
+        continue;
+      }
+      if(d>=minD) continue;
+      // --- COLLISION ---
+      const nx=dx/d, ny=dy/d; // push-out normal
+      if(t.ground){ // sandbar: run aground
+        this.grounded=true; s.speed=Math.min(s.speed,0);
+        if(this.obstacleWarnCd<=0){ this.obstacleWarnCd=2.5; this.ui.toast('🏖️ Grounded on a sandbar! Reverse (S) to free your ship.'); this.audio.splash(); }
+        continue;
+      }
+      if(t.explode){ // mine: one-shot explosion
+        o.dead=true; s.hull-=t.dmg; this.shake=12; this.audio.cannon();
+        for(let i=0;i<20;i++) this.particles.push({x:o.x,y:o.y,vx:(Math.random()-0.5)*300,vy:(Math.random()-0.5)*300,life:0.6,color:'#ff6600'});
+        this.floaters.push({x:s.x,y:s.y-60,text:'💣 MINE! -'+t.dmg+' hull',life:1.5});
+        this.ui.toast('💣 Naval mine exploded! -'+t.dmg+' hull. Watch the Iron Coast lanes!');
+        s.speed=-Math.abs(s.speed)*0.3; s.x+=nx*20; s.y+=ny*20;
+        if(s.hull<=0){ s.hull=20; this.ui.toast('🚢 Hull critical! Repair at the shipyard (Ship menu).'); }
+        continue;
+      }
+      // rock / reef / wreck: impact damage scaled by speed, bounce back
+      if(o.hitCd>0) continue;
+      o.hitCd=1.0;
+      const impact=Math.abs(s.speed);
+      const dmg=Math.round(t.dmg*(0.5+impact/180));
+      s.hull-=dmg; this.shake=Math.max(this.shake,5+impact/40); this.audio.crash?this.audio.crash():this.audio.cannon();
+      for(let i=0;i<10;i++) this.particles.push({x:s.x,y:s.y,vx:(Math.random()-0.5)*250,vy:(Math.random()-0.5)*250,life:0.5,color:'#ffffff'});
+      this.floaters.push({x:s.x,y:s.y-60,text:`${t.icon} ${t.name}! -${dmg} hull`,life:1.5});
+      this.ui.toast(`${t.icon} Collision with ${t.name}! -${dmg} hull. Slow down near hazards!`);
+      // bounce: push out + reverse + deflect heading
+      s.x=o.x+nx*minD; s.y=o.y+ny*minD;
+      s.speed=-impact*(t.bounce||0.4);
+      s.angle=Math.atan2(ny,nx)+(Math.random()-0.5)*0.6;
+      if(t.drag) s.speed*=t.drag;
+      if(s.hull<=0){ s.hull=20; this.ui.toast('🚢 Hull critical! Repair at the shipyard (Ship menu).'); }
+    }
+    // approach warning (throttled)
+    const w=this.obstacleWarning();
+    if(w && this.obstacleWarnCd<=0 && w.d>60){ this.obstacleWarnCd=3; this.ui.toast(`⚠️ ${OBSTACLE_TYPES[w.o.type].icon} ${OBSTACLE_TYPES[w.o.type].name} ahead (${Math.round(w.d)}m) — steer clear!`); }
   }
   spawnWorld(){
     this.npcs=NPC_DEFS.map(n=>({...n, bob:Math.random()*6}));
@@ -307,8 +371,8 @@ export class Game {
     this.ui.updateHUD();
   }
   autosave(){ SaveManager.save(this.slot, this.serialize()); }
-  serialize(){ const p={...this.player, lockOn:null}; return { player:p, inventory:this.inventory, equipped:this.equipped, shipsOwned:this.shipsOwned, currentShip:this.currentShip, ship:this.ship, reputation:this.reputation, quests:this.quests, discovered:this.discovered, decisions:this.decisions, settings:this.settings, slot:this.slot, swordSkills:this.swordSkills, crew:this.crew, cannonPower:this.cannonPower, laddersUsed:this.laddersUsed, wrecksLooted:this.wrecksLooted, vaultsClaimed:this.vaultsClaimed }; }
-  deserialize(s){ if(!s) return false; Object.assign(this.player,s.player); this.player.lockOn=null; this.inventory=s.inventory; this.equipped=s.equipped; this.shipsOwned=s.shipsOwned; this.currentShip=s.currentShip; this.ship=s.ship; this.reputation=s.reputation; this.quests=s.quests; this.discovered=s.discovered||['harbour']; this.decisions=s.decisions||[]; this.settings=s.settings||this.settings; this.slot=s.slot||1; this.swordSkills=s.swordSkills||[]; this.crew=s.crew||[]; this.cannonPower=s.cannonPower||1; this.laddersUsed=s.laddersUsed||[]; this.wrecksLooted=s.wrecksLooted||[]; this.vaultsClaimed=s.vaultsClaimed||[]; this.spawnWorld(); return true; }
+  serialize(){ const p={...this.player, lockOn:null}; return { player:p, inventory:this.inventory, equipped:this.equipped, shipsOwned:this.shipsOwned, currentShip:this.currentShip, ship:this.ship, reputation:this.reputation, quests:this.quests, discovered:this.discovered, decisions:this.decisions, settings:this.settings, slot:this.slot, swordSkills:this.swordSkills, crew:this.crew, cannonPower:this.cannonPower, laddersUsed:this.laddersUsed, wrecksLooted:this.wrecksLooted, vaultsClaimed:this.vaultsClaimed, explodedMines:this.obstacles.filter(o=>o.dead).map(o=>o.id) }; }
+  deserialize(s){ if(!s) return false; Object.assign(this.player,s.player); this.player.lockOn=null; this.inventory=s.inventory; this.equipped=s.equipped; this.shipsOwned=s.shipsOwned; this.currentShip=s.currentShip; this.ship=s.ship; this.reputation=s.reputation; this.quests=s.quests; this.discovered=s.discovered||['harbour']; this.decisions=s.decisions||[]; this.settings=s.settings||this.settings; this.slot=s.slot||1; this.swordSkills=s.swordSkills||[]; this.crew=s.crew||[]; this.cannonPower=s.cannonPower||1; this.laddersUsed=s.laddersUsed||[]; this.wrecksLooted=s.wrecksLooted||[]; this.vaultsClaimed=s.vaultsClaimed||[]; this.spawnWorld(); if(s.explodedMines) for(const id of s.explodedMines){ const o=this.obstacles.find(x=>x.id===id); if(o) o.dead=true; } return true; }
 
   update(dt){
     this.time+=dt; this.dayTime=(this.dayTime+dt*0.005)%1;
@@ -375,6 +439,8 @@ export class Game {
     if(this.keys['s']&&!this.keys['w']) s.speed*=0.95;
     s.x+=Math.cos(s.angle)*s.speed*dt; s.y+=Math.sin(s.angle)*s.speed*dt;
     s.x=Math.max(30,Math.min(5200,s.x)); s.y=Math.max(30,Math.min(2200,s.y));
+    this.checkObstacleCollisions(dt);
+    if(this.grounded) s.speed=0; // sandbar holds you until you reverse out
     this.player.x=s.x; this.player.y=s.y;
     // sail mission check
     const m=ALL_MISSIONS[this.quests.currentIndex];
@@ -421,6 +487,11 @@ export class Game {
   updateShips(dt){
     for(const s of this.ships){ if(s.dead) continue;
       s.cd=Math.max(0,s.cd-dt);
+      // obstacle avoidance: steer away from hazards ahead (they can still blunder into them!)
+      for(const o of this.obstacles){ if(o.dead) continue; const od=Math.hypot(o.x-s.x,o.y-s.y);
+        if(od<140){ const away=Math.atan2(s.y-o.y,s.x-o.x); s.angle+=(away-s.angle)*dt*1.5; }
+        if(od<30+o.radius){ const t=OBSTACLE_TYPES[o.type]; if(t.dmg&&!t.explode){ s.hull-=t.dmg*dt*3; } if(t.explode&&!o.dead){ o.dead=true; s.hull-=t.dmg; this.floaters.push({x:s.x,y:s.y-40,text:'💣 Enemy hit a mine!',life:1.2}); } if(s.hull<=0&&!s.dead){ s.dead=true; this.ui.toast('💥 Enemy ship wrecked on the hazards!'); } }
+      }
       const d=Math.hypot(this.ship.x-s.x,this.ship.y-s.y);
       if(s.hostile && d<500 && this.mode==='ship'){
         const ang=Math.atan2(this.ship.y-s.y,this.ship.x-s.x); s.angle+= (ang-s.angle)*dt*0.5;
@@ -466,6 +537,18 @@ export class Game {
     ctx.fillStyle='#8a6d3b'; ctx.font='24px serif'; ctx.fillText('🎯',this.dummy.x-12,this.dummy.y+8); ctx.fillStyle='#fff'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText('Training Dummy',this.dummy.x,this.dummy.y-20); ctx.textAlign='left';
     // NPCs
     for(const n of this.npcs){ ctx.fillStyle=n.color; ctx.beginPath(); ctx.arc(n.x,n.y+Math.sin(this.time*2+n.bob)*3,14,0,6.28); ctx.fill(); ctx.fillStyle='#000'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText(n.name.split(' ').pop(),n.x,n.y-20); ctx.textAlign='left'; }
+    // sea obstacles / hazards
+    for(const o of this.obstacles){ if(o.dead) continue; const t=OBSTACLE_TYPES[o.type];
+      // foam ring
+      ctx.strokeStyle='rgba(255,255,255,0.35)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(o.x,o.y,o.radius+6+Math.sin(this.time*2+o.spin)*3,0,6.28); ctx.stroke();
+      if(o.type==='whirlpool'){ ctx.strokeStyle='#4a90d9'; for(let i=0;i<3;i++){ ctx.beginPath(); ctx.arc(o.x,o.y,o.radius*(0.4+i*0.25),o.spin+i*2,o.spin+i*2+4); ctx.stroke(); } ctx.fillStyle='#0a2a4a'; ctx.beginPath(); ctx.arc(o.x,o.y,o.radius*0.3,0,6.28); ctx.fill(); }
+      else if(o.type==='sandbar'){ ctx.fillStyle='rgba(240,220,150,0.7)'; ctx.beginPath(); ctx.ellipse(o.x,o.y,o.radius,o.radius*0.6,0,0,6.28); ctx.fill(); }
+      else if(o.type==='mine'){ ctx.fillStyle=Math.sin(this.time*6)>0?'#ff0000':'#333'; ctx.beginPath(); ctx.arc(o.x,o.y,10,0,6.28); ctx.fill(); ctx.fillStyle='#fff'; ctx.font='12px serif'; ctx.textAlign='center'; ctx.fillText('💣',o.x,o.y+4); ctx.textAlign='left'; }
+      else if(o.type==='reef'){ ctx.fillStyle='#e67e22'; ctx.beginPath(); ctx.arc(o.x,o.y,o.radius*0.7,0,6.28); ctx.fill(); ctx.fillStyle='#f39c12'; ctx.beginPath(); ctx.arc(o.x-8,o.y-6,8,0,6.28); ctx.fill(); }
+      else if(o.type==='wreck'){ ctx.fillStyle='#5d4037'; ctx.fillRect(o.x-18,o.y-6,36,12); ctx.fillRect(o.x-4,o.y-16,8,20); }
+      else { ctx.fillStyle='#7f8c8d'; ctx.beginPath(); ctx.moveTo(o.x,o.y-o.radius); ctx.lineTo(o.x+o.radius,o.y+o.radius*0.6); ctx.lineTo(o.x-o.radius,o.y+o.radius*0.6); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle='rgba(255,255,255,0.85)'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText(t.icon+' '+t.name,o.x,o.y-o.radius-10); ctx.textAlign='left';
+    }
     // enemy ships
     for(const s of this.ships){ if(s.dead) continue; this.drawShip(s.x,s.y,s.angle,s.hostile?'#7b241c':'#2e4053',s.name); }
     // player ship

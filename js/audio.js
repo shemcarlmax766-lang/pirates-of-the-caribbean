@@ -8,6 +8,7 @@ export class AudioManager {
   sword(){ this.noise(0.12,0.25,3000); this.tone(1800,0.08,'square',0.08,0,-1200); }
   hit(){ this.tone(120,0.15,'sawtooth',0.25,0,-60); this.noise(0.1,0.2,600); }
   cannon(){ this.noise(0.6,0.5,300); this.tone(60,0.5,'sine',0.4,0,-30); }
+  crash(){ this.noise(0.4,0.5,500); this.tone(90,0.4,'sawtooth',0.3,0,-50); this.tone(50,0.5,'sine',0.4,0.05,-20); }
   coin(){ this.tone(1200,0.08,'square',0.12); this.tone(1600,0.12,'square',0.12,0.07); }
   quest(){ [523,659,784].forEach((f,i)=>this.tone(f,0.25,'triangle',0.15,i*0.12)); }
   splash(){ this.noise(0.4,0.2,900); }

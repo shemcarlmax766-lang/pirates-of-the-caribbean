@@ -1,5 +1,5 @@
 // UI Manager — all menus functional, no dead buttons
-import { CAMPAIGNS, ALL_MISSIONS, ITEMS, SHIP_CLASSES, FACTIONS, COMBAT_STYLES, REGIONS, SWORD_TECHNIQUES, CREW_TYPES, BOUNTIES } from './data.js';
+import { CAMPAIGNS, ALL_MISSIONS, ITEMS, SHIP_CLASSES, FACTIONS, COMBAT_STYLES, REGIONS, SWORD_TECHNIQUES, CREW_TYPES, BOUNTIES, OBSTACLE_TYPES } from './data.js';
 import { SaveManager } from './save.js';
 
 export class UI {
@@ -79,7 +79,8 @@ export class UI {
     this.el.objective.textContent=m?`⭐ ${m.campaign} — ${m.title}: ${m.text}`:'Free roam — all campaigns complete!';
     // compass
     const focus=g.mode==='ship'?g.ship:g.player; const deg=Math.round(((g.ship.angle*180/Math.PI)+360)%360);
-    this.el.compass.textContent=`🧭 ${deg}° ${g.mode==='ship'?'⛵ Sailing':'🚶 On foot'}  ${g.weather}  Relics ${g.quests.relics.length}/7`;
+    const warn=g.mode==='ship'&&g.obstacleWarning?g.obstacleWarning():null;
+    this.el.compass.textContent=`🧭 ${deg}° ${g.mode==='ship'?'⛵ Sailing':'🚶 On foot'}  ${g.weather}  Relics ${g.quests.relics.length}/7${g.grounded?'  🏖️ GROUNDED — reverse (S)!':warn?`  ⚠️ ${OBSTACLE_TYPES[warn.o.type].name} ${Math.round(warn.d)}m`:''}`;
     // minimap
     this.drawMinimap();
   }
@@ -87,6 +88,7 @@ export class UI {
     const c=document.getElementById('minimap'); if(!c) return; const ctx=c.getContext('2d'); const g=this.game;
     ctx.fillStyle='#0a2a4a'; ctx.fillRect(0,0,160,110);
     for(const r of REGIONS){ if(g.discovered.includes(r.id)){ ctx.fillStyle=r.color; ctx.fillRect(r.x/5200*160,r.y/2200*110,r.w/5200*160,r.h/2200*110); } }
+    for(const o of (g.obstacles||[])){ if(o.dead) continue; ctx.fillStyle=o.type==='mine'?'#ff0000':'#ccc'; ctx.beginPath(); ctx.arc(o.x/5200*160,o.y/2200*110,2,0,6.28); ctx.fill(); }
     ctx.fillStyle='#f1c40f'; ctx.beginPath(); ctx.arc(g.player.x/5200*160,g.player.y/2200*110,3,0,6.28); ctx.fill();
     ctx.fillStyle='#fff'; ctx.fillRect(g.ship.x/5200*160-2,g.ship.y/2200*110-2,4,4);
   }
@@ -131,8 +133,9 @@ export class UI {
     const g=this.game; const box=this.el.map; box.style.display='flex';
     const c=document.getElementById('bigmap'); const ctx=c.getContext('2d'); ctx.fillStyle='#0a2a4a'; ctx.fillRect(0,0,800,400);
     REGIONS.forEach(r=>{ const disc=g.discovered.includes(r.id); ctx.fillStyle=disc?r.color:'#333'; ctx.fillRect(r.x/5200*800,r.y/2200*400,r.w/5200*800,r.h/2200*400); ctx.fillStyle='#fff'; ctx.font='12px sans-serif'; ctx.fillText(disc?r.name:'???',r.x/5200*800+5,r.y/2200*400+15); });
+    for(const o of (g.obstacles||[])){ if(o.dead) continue; ctx.fillStyle=o.type==='mine'?'#ff0000':'#ddd'; ctx.beginPath(); ctx.arc(o.x/5200*800,o.y/2200*400,4,0,6.28); ctx.fill(); }
     ctx.fillStyle='#f1c40f'; ctx.beginPath(); ctx.arc(g.player.x/5200*800,g.player.y/2200*400,6,0,6.28); ctx.fill();
-    document.getElementById('map-legend').textContent='Discovered: '+g.discovered.map(id=>REGIONS.find(r=>r.id===id)?.name).join(', ');
+    document.getElementById('map-legend').textContent='Discovered: '+g.discovered.map(id=>REGIONS.find(r=>r.id===id)?.name).join(', ')+'  |  ⚠️ Hazards: 🪨 Rock (heavy dmg) 🪸 Reef (slow) 🏖️ Sandbar (grounds you — reverse S) 🌀 Whirlpool (pulls in) 🛳️ Wreck 💣 Mine (explodes)';
   }
   showShipMenu(){
     const g=this.game; const box=this.el.shipMenu; box.style.display='flex';
