@@ -33,14 +33,15 @@ Press **`V`** (or the HUD *👁️ View* button, or Settings → Camera View) to
 | Key | Action |
 |---|---|
 | V | Toggle first-person ↔ third-person camera |
-| WASD | Move / Sail (steer + throttle) |
+| WASD | Move / Sail — `A/D` steer with speed-dependent rudder, `W` drive, `S` brake/back down |
+| Q | Cycle sail trim: lowered → half → full (wind angle affects drive) |
 | Shift | Sprint / Dive (in water) |
 | E | Talk / Dig / Climb ladder / Loot wreck / Board, capture & disembark ship |
 | J / K / L | Light combo / Heavy / Parry |
 | Space | Dodge roll |
 | U | Flintlock pistol |
 | Tab | Lock-on nearest enemy |
-| Q / C | Raise/lower sails / Anchor |
+| C | Drop / raise anchor |
 | F / R | Fire cannons / Reload |
 | M | World map |
 | Esc | Pause |
@@ -51,7 +52,7 @@ Press **`V`** (or the HUD *👁️ View* button, or Settings → Camera View) to
 - **6 regions:** Royal Harbour, Emerald Isles, Forgotten Coast, Dead Waters, Iron Coast, Abyss — discovery, day/night, weather (clear/wind/storm/fog), wind
 - **Captain progression & customization:** HUD → Captain to rename your captain and change coat color, skin tone, headwear, and beard; the customized captain appears on foot and at the ship's helm. Buy up to five permanent ranks in vitality, endurance, swordsmanship, and agility with gold; their stat effects and appearance persist in saves.
 - **Sword play:** 3-hit combos, parry/riposte, dodge i-frames, lock-on, finishers, enemy block/parry/stagger, 8 unlockable techniques, training dummy, 4 swords (dmg/speed/range)
-- **Sailing & naval:** 5 ship classes, sails + anchor, wind, cannons, enemy ship AI, hull damage, sinking, **boarding & capture**, crew hiring (sailor/gunner/lookout/medic), random sea encounters
+- **Sailing & naval:** 5 ship classes, sails + anchor, wind-aware points of sail (close-hauled, beam reach, broad reach, running), gradual acceleration and coasting, speed-dependent rudder, hull momentum and leeway, animated heel/heave, ocean swells that shove and yaw the ship (rough weather makes steering harder), wind and sea-state readouts, cannons, enemy ship AI, hull damage, sinking, **boarding & capture**, crew hiring (sailor/gunner/lookout/medic), random sea encounters
 - **⚠️ Sea obstacles (29 hazards):** 🪨 Rocks (heavy speed-scaled damage + bounce), 🪸 Reefs (scrape + drag), 🏖️ Sandbars (ground you — reverse `S` to free), 🌀 Whirlpools (pull + spin + hull damage), 🛳️ Wrecks, 💣 Naval mines (one-shot explosion, saved). Compass/minimap warnings, Lookout crew sees further, enemy ships avoid hazards (or wreck on them!)
 - **⚔️ Incoming-fire & danger warnings:** enemies flash/telegraph before melee strikes; hostile ships warn and fire visible cannonballs with an inbound alert tone. Orange direction arrow points toward danger; after damage, a red **HIT FROM** arrow points back toward the attacker, with a brief danger banner/red edge vignette. Works in both first- and third-person views.
 - **💥 Cinematic blasts:** naval mines, cannon impacts, and ship sinkings get layered expanding shockwaves, hot cores, radial sparks, drifting smoke, glowing cannonball trails, screen shake, and a proximity-scaled flash. Water impacts use a blue-white spray burst. Explosion visuals render in both camera views.

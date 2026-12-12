@@ -117,7 +117,8 @@ export class UI {
     document.getElementById('level-text').textContent='Lv '+g.player.level+' '+g.player.name;
     const sw=ITEMS[g.equipped.sword];
     document.getElementById('weapon-text').textContent=`⚔️ ${sw?.name||'Fists'} (DMG ${sw?.dmg||0} SPD ${sw?.speed||1} RNG ${sw?.range||70})${g.equipped.pistol?' + 🔫':''}  Combo x${g.player.combo||0}${g.player.riposteReady?' 🤺 RIPOSTE':''}`;
-    document.getElementById('hull-text').textContent='🚢 Hull '+Math.round(g.ship.hull)+'/'+g.ship.maxHull+'  ⛵ Sail '+Math.round(g.ship.sail*100)+'%';
+    const sailing=g.windOnSails();
+    document.getElementById('hull-text').textContent=`🚢 Hull ${Math.round(g.ship.hull)}/${g.ship.maxHull} · ⛵ Sail ${Math.round(g.ship.sail*100)}% · 🌊 ${g.seaState()}${g.mode==='ship'?` · ${sailing.point} ${Math.round(sailing.efficiency*100)}%`:''}`;
     const m=ALL_MISSIONS[g.quests.currentIndex];
     this.el.objective.textContent=m?`⭐ ${m.campaign} — ${m.title}: ${m.text}`:'Free roam — all campaigns complete!';
     // compass

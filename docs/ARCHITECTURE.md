@@ -33,7 +33,7 @@ Enemy AI (9 types, chase/attack), NPC dialogue, 30-mission quest system with jou
 Campaign 1 *The Cursed Seas* (6 missions) fully playable end-to-end, plus Campaigns 2–5 data-complete and playable in sequence (bosses: Captain of the Damned, Leviathan, Admiral, Drowned King).
 
 ### Stage 4 — Advanced Systems ✅
-Naval combat (cannons/reload/hull/sinking), ship classes + upgrades, faction reputation (5 factions, affects shop prices & choices), dynamic weather/day-night, ambient merchant/pirate ships.
+Naval combat (cannons/reload/hull/sinking), ship classes + upgrades, faction reputation (5 factions, affects shop prices & choices), dynamic weather/day-night, ambient merchant/pirate ships, wind-angle sail efficiency, speed-dependent helm response, hull inertia/leeway, and storm-driven wave disruption.
 
 ### Stage 5 — Expansion ✅ (data + playable)
 All 5 campaigns, 6 regions, 5 ship classes, all enemy types present.
@@ -48,9 +48,10 @@ Original synth audio, particles/floaters, minimap + world map, settings (quality
 - Threat-system smoke tests: enemy cannon warning/impact, melee telegraph and single-hit behavior, hit-direction state, and overlay drawing ✅
 - Captain progression smoke test: stat application, escalating purchase costs, maximum-rank enforcement, appearance rendering, and save-field presence ✅
 - Explosion smoke test: blast creation, cannonball impact/ship-sinking chains, particle bursts, flash state, and Canvas effect drawing ✅
+- Sailing physics smoke test: headwind/downwind drive, helm response, heel, beam-swell leeway/heave, sea-state reporting, anchor hold, and reverse-to-free sandbar recovery ✅
 
 ## Honest limitations / unfinished
-- 2D top-down rendering (canvas) instead of UE5 3D — no skeletal animation, no physics engine; combat "animations" are arc/particle feedback.
+- 2D top-down rendering (canvas) instead of UE5 3D — no skeletal animation or full physics engine; combat "animations" are arc/particle feedback. Sailing and swell response are a deterministic 2D approximation, not a hydrodynamic simulation.
 - Swimming is simplified (damage + wash ashore); no underwater diving level, no climbing ladders.
 - Naval boarding/capture is represented by sinking + gold reward, not a separate boarding minigame.
 - No multiplayer, no voice acting; music is synth ambient, not orchestral recordings.

@@ -32,7 +32,7 @@ export class Game {
     this.hitIndicator={angle:0,time:-9,source:''}; this.incomingWarn={angle:0,time:-9,kind:''}; this.dangerText=''; this.dangerTime=-9; this.warnAudioCd=0;
     this.inventory=['rusty_sword','rum']; this.equipped={ sword:'rusty_sword', pistol:null, clothing:null };
     this.shipsOwned=['sloop']; this.currentShip='sloop';
-    this.ship={ x:900, y:700, angle:0, speed:0, sail:0, hull:60, maxHull:60, cannonCd:0, reload:0, anchored:false };
+    this.ship={ x:900, y:700, angle:0, speed:0, lateralSpeed:0, heel:0, heave:0, sail:0, hull:60, maxHull:60, cannonCd:0, reload:0, anchored:false };
     this.reputation={ royal:0, pirates:0, guild:0, drowned:0, order:0 };
     this.quests={ currentIndex:0, active:null, completed:[], kills:0, navalKills:0, treasuresFound:0, relics:[] };
     this.discovered=['harbour']; this.decisions=[];
@@ -67,7 +67,8 @@ export class Game {
       if(d>=minD) continue;
       // --- COLLISION ---
       const nx=dx/d, ny=dy/d; // push-out normal
-      if(t.ground){ // sandbar: run aground
+      if(t.ground){ // sandbar: stop forward motion, but allow reverse (S) to back clear
+        if(this.keys['s']){ this.grounded=false; continue; }
         this.grounded=true; s.speed=Math.min(s.speed,0);
         if(this.obstacleWarnCd<=0){ this.obstacleWarnCd=2.5; this.ui.toast('🏖️ Grounded on a sandbar! Reverse (S) to free your ship.'); this.audio.splash(); }
         continue;
@@ -527,11 +528,11 @@ export class Game {
   }
   autosave(){ SaveManager.save(this.slot, this.serialize()); }
   serialize(){ const p={...this.player, lockOn:null}; return { player:p, inventory:this.inventory, equipped:this.equipped, shipsOwned:this.shipsOwned, currentShip:this.currentShip, ship:this.ship, reputation:this.reputation, quests:this.quests, discovered:this.discovered, decisions:this.decisions, settings:this.settings, slot:this.slot, swordSkills:this.swordSkills, crew:this.crew, cannonPower:this.cannonPower, captainAppearance:this.captainAppearance, captainUpgrades:this.captainUpgrades, laddersUsed:this.laddersUsed, wrecksLooted:this.wrecksLooted, vaultsClaimed:this.vaultsClaimed, explodedMines:this.obstacles.filter(o=>o.dead).map(o=>o.id) }; }
-  deserialize(s){ if(!s) return false; Object.assign(this.player,s.player); this.player.lockOn=null; this.inventory=s.inventory; this.equipped=s.equipped; this.shipsOwned=s.shipsOwned; this.currentShip=s.currentShip; this.ship=s.ship; this.reputation=s.reputation; this.quests=s.quests; this.discovered=s.discovered||['harbour']; this.decisions=s.decisions||[]; this.settings=s.settings||this.settings; this.slot=s.slot||1; this.swordSkills=s.swordSkills||[]; this.crew=s.crew||[]; this.cannonPower=s.cannonPower||1; this.captainAppearance={coat:'#8b4513',skin:'#d9a37f',headwear:'tricorn',beard:'short',...(s.captainAppearance||{})}; this.captainUpgrades={vitality:0,endurance:0,swordsmanship:0,agility:0,...(s.captainUpgrades||{})}; this.laddersUsed=s.laddersUsed||[]; this.wrecksLooted=s.wrecksLooted||[]; this.vaultsClaimed=s.vaultsClaimed||[]; this.view=this.settings.view||'third'; this.spawnWorld(); if(s.explodedMines) for(const id of s.explodedMines){ const o=this.obstacles.find(x=>x.id===id); if(o) o.dead=true; } return true; }
+  deserialize(s){ if(!s) return false; Object.assign(this.player,s.player); this.player.lockOn=null; this.inventory=s.inventory; this.equipped=s.equipped; this.shipsOwned=s.shipsOwned; this.currentShip=s.currentShip; this.ship=s.ship; this.ship.lateralSpeed??=0; this.ship.heel??=0; this.ship.heave??=0; this.reputation=s.reputation; this.quests=s.quests; this.discovered=s.discovered||['harbour']; this.decisions=s.decisions||[]; this.settings=s.settings||this.settings; this.slot=s.slot||1; this.swordSkills=s.swordSkills||[]; this.crew=s.crew||[]; this.cannonPower=s.cannonPower||1; this.captainAppearance={coat:'#8b4513',skin:'#d9a37f',headwear:'tricorn',beard:'short',...(s.captainAppearance||{})}; this.captainUpgrades={vitality:0,endurance:0,swordsmanship:0,agility:0,...(s.captainUpgrades||{})}; this.laddersUsed=s.laddersUsed||[]; this.wrecksLooted=s.wrecksLooted||[]; this.vaultsClaimed=s.vaultsClaimed||[]; this.view=this.settings.view||'third'; this.spawnWorld(); if(s.explodedMines) for(const id of s.explodedMines){ const o=this.obstacles.find(x=>x.id===id); if(o) o.dead=true; } return true; }
 
   update(dt){
     this.time+=dt; this.dayTime=(this.dayTime+dt*0.005)%1;
-    this.weatherTimer-=dt; if(this.weatherTimer<=0){ this.weatherTimer=20+Math.random()*20; const w=['clear','clear','windy','storm','fog']; this.weather=w[Math.floor(Math.random()*w.length)]; this.wind.speed=this.weather==='storm'?2.2:this.weather==='windy'?1.5:1; }
+    this.weatherTimer-=dt; if(this.weatherTimer<=0){ this.weatherTimer=20+Math.random()*20; const w=['clear','clear','windy','storm','fog']; this.weather=w[Math.floor(Math.random()*w.length)]; this.wind.speed=this.weather==='storm'?2.2:this.weather==='windy'?1.5:1; this.wind.dir=(this.wind.dir+(Math.random()-0.5)*0.9+Math.PI*2)%(Math.PI*2); }
     this.player.attackCd=Math.max(0,this.player.attackCd-dt); this.player.comboTimer=Math.max(0,this.player.comboTimer-dt); if(this.player.comboTimer===0) this.player.combo=0;
     this.player.dodging=Math.max(0,this.player.dodging-dt);
     this.player.swingAnim=Math.max(0,(this.player.swingAnim||0)-dt); this.player.swordTrail=Math.max(0,(this.player.swordTrail||0)-dt);
@@ -589,21 +590,55 @@ export class Game {
     const lands=[{x:400,y:350,w:500,h:400},{x:1500,y:300,w:400,h:300},{x:1650,y:500,w:300,h:200},{x:1500,y:1300,w:400,h:300},{x:2900,y:300,w:400,h:300},{x:2900,y:1300,w:400,h:300},{x:4300,y:800,w:400,h:300}];
     return lands.some(l=>x>l.x&&x<l.x+l.w&&y>l.y&&y<l.y+l.h);
   }
+  waveScale(){ return this.weather==='storm'?2.8:this.weather==='windy'?1.65:this.weather==='fog'?0.9:0.65; }
+  sampleWaves(x,y){
+    // Two traveling swells with different periods and directions, locked to the sea rather than the camera.
+    const amp=this.waveScale(), dir=this.wind.dir, along=x*Math.cos(dir)+y*Math.sin(dir), across=-x*Math.sin(dir)+y*Math.cos(dir);
+    const p1=along/270-this.time*(0.85+this.wind.speed*0.22);
+    const p2=(along+across*0.42)/155-this.time*(1.35+this.wind.speed*0.3)+1.7;
+    return {amp,dir,height:amp*(Math.sin(p1)+0.28*Math.sin(p2)),side:Math.cos(p1)*0.68+Math.cos(p2)*0.32};
+  }
+  windOnSails(){
+    let angle=Math.abs(Math.atan2(Math.sin(this.ship.angle-(this.wind.dir+Math.PI)),Math.cos(this.ship.angle-(this.wind.dir+Math.PI))));
+    const a=Math.min(Math.PI,angle), efficiency=0.12+0.88*Math.pow(Math.sin(a/2),0.9)*(a>2.35?1-0.18*(a-2.35)/(Math.PI-2.35):1);
+    const point=a<0.44?'into wind':a<1.15?'close-hauled':a<2.05?'beam reach':a<2.7?'broad reach':'running';
+    return {angle:a,efficiency,point};
+  }
+  seaState(){ return this.weather==='storm'?'Heavy swell':this.weather==='windy'?'Choppy':this.weather==='fog'?'Gentle swell':'Calm'; }
   updateShip(dt){
     const s=this.ship, cls=SHIP_CLASSES.find(c=>c.id===this.currentShip)||SHIP_CLASSES[0];
-    const crewSpeed=this.crew.filter(c=>c==='sailor').length*0.05 + this.crew.filter(c=>c==='lookout').length*0.03;
-    const turn=(this.keys['a']?-1:0)+(this.keys['d']?1:0);
-    s.angle+=turn*1.6*cls.turn*dt*(s.speed>0?1:0.3);
-    this.wheelAngle+=turn*dt*3; this.captainLean+=(turn*0.35-this.captainLean)*dt*6; // captain works the wheel & leans into turns
-    const throttle=this.anchored?0:((this.keys['w']?1:0)-(this.keys['s']?0.5:0));
-    const maxSpeed=220*cls.speed*(1+crewSpeed)*s.sail*this.wind.speed*(this.weather==='storm'?0.7:1);
-    s.speed+= (throttle*maxSpeed - s.speed)*dt*0.8;
+    const crewSpeed=this.crew.filter(c=>c==='sailor').length*0.05+this.crew.filter(c=>c==='lookout').length*0.03;
+    const turn=(this.keys['a']?-1:0)+(this.keys['d']?1:0), throttle=(this.keys['w']?1:0)-(this.keys['s']?1:0);
+    const wind=this.windOnSails(), waves=this.sampleWaves(s.x,s.y);
+    const maxDrive=220*cls.speed*(1+crewSpeed)*s.sail*this.wind.speed*wind.efficiency*(this.weather==='storm'?0.78:1);
+    const targetSpeed=throttle<0?-Math.min(48,Math.max(18,maxDrive*0.28)):(s.sail>0?maxDrive*(throttle>0?1:0.72):(throttle>0?32:0));
+    const accel=throttle<0?58:throttle>0?(s.sail>0?45+wind.efficiency*24:22):(s.sail>0?4.5:17);
+    if(this.anchored){ s.speed=0; s.lateralSpeed=0; }
+    else s.speed+=Math.max(-accel*dt,Math.min(accel*dt,targetSpeed-s.speed));
+    // A rudder needs water flowing past it; at low speed the helm responds sluggishly.
+    const speedRatio=Math.min(1,Math.abs(s.speed)/Math.max(45,maxDrive));
+    const rudderAuthority=(0.12+speedRatio*0.88)/(1+waves.amp*0.13); // rough seas steal helm authority
+    const waveCross=Math.sin(waves.dir-s.angle), sailExposure=1+s.sail*0.25;
+    const waveYaw=waves.side*waves.amp*waveCross*(0.008+Math.abs(s.speed)*0.00035)*sailExposure;
+    const rudderSign=s.speed< -5?-0.65:1;
+    if(!this.anchored) s.angle+=(turn*1.55*cls.turn*rudderAuthority*rudderSign+waveYaw)*dt;
+    const heelTarget=Math.max(-0.62,Math.min(0.62,turn*speedRatio*0.42+waves.side*waveCross*waves.amp*(0.03+s.sail*0.014)));
+    s.heel+=(heelTarget-s.heel)*Math.min(1,dt*2.8);
+    s.heave=waves.height;
+    // Beam seas push the hull sideways. Momentum decays through water instead of stopping instantly.
+    if(!this.anchored){
+      const sideAccel=waves.side*waves.amp*waveCross*(4+Math.abs(s.speed)*0.15)*sailExposure;
+      s.lateralSpeed=(s.lateralSpeed||0)+sideAccel*dt;
+      s.lateralSpeed*=Math.exp(-1.15*dt);
+      s.x+=(Math.cos(s.angle)*s.speed-Math.sin(s.angle)*s.lateralSpeed)*dt;
+      s.y+=(Math.sin(s.angle)*s.speed+Math.cos(s.angle)*s.lateralSpeed)*dt;
+    }
+    this.wheelAngle+=turn*dt*(2.2+speedRatio*1.4);
+    this.captainLean+=(turn*speedRatio*0.35+s.heel*0.65-this.captainLean)*Math.min(1,dt*5);
     if(this.crew.includes('medic')) s.hull=Math.min(s.maxHull,s.hull+dt*0.5);
-    if(this.keys['s']&&!this.keys['w']) s.speed*=0.95;
-    s.x+=Math.cos(s.angle)*s.speed*dt; s.y+=Math.sin(s.angle)*s.speed*dt;
     s.x=Math.max(30,Math.min(5200,s.x)); s.y=Math.max(30,Math.min(2200,s.y));
     this.checkObstacleCollisions(dt);
-    if(this.grounded) s.speed=0; // sandbar holds you until you reverse out
+    if(this.grounded){ s.speed=0; s.lateralSpeed=0; } // sandbar holds you until you back free
     this.player.x=s.x; this.player.y=s.y;
     // sail mission check
     const m=ALL_MISSIONS[this.quests.currentIndex];
@@ -682,10 +717,16 @@ export class Game {
     // ocean
     const grad=ctx.createLinearGradient(0,0,0,H); grad.addColorStop(0,night?'#0a1a2f':'#1a4a6b'); grad.addColorStop(1,night?'#051020':'#2a7ab5');
     ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
-    // waves (quality affects count)
+    // Wind-driven diagonal wave crests: more amplitude and faster travel in rough weather.
     const waveCount=this.settings.quality==='low'?12:this.settings.quality==='medium'?25:this.settings.quality==='ultra'?60:40;
-    ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=1;
-    for(let i=0;i<waveCount;i++){ const y=((i*47+this.time*20)%H); ctx.beginPath(); ctx.moveTo(0,y); for(let x=0;x<W;x+=40) ctx.lineTo(x,y+Math.sin(x*0.02+this.time+i)*6); ctx.stroke(); }
+    const waveDir=this.wind.dir, waveDx=Math.cos(waveDir), waveDy=Math.sin(waveDir), crestX=-waveDy, crestY=waveDx, span=Math.hypot(W,H)*1.3, amp=this.waveScale();
+    ctx.strokeStyle=this.weather==='storm'?'rgba(235,248,255,0.2)':this.weather==='windy'?'rgba(235,248,255,0.14)':'rgba(255,255,255,0.09)'; ctx.lineWidth=1.2;
+    for(let i=0;i<waveCount;i++){
+      const offset=((i*72+this.time*(24+this.wind.speed*22))%span)-span/2, ox=W/2+waveDx*offset, oy=H/2+waveDy*offset;
+      ctx.beginPath();
+      for(let j=0;j<=span;j+=32){ const along=j-span/2, swell=Math.sin(along*0.018+i*0.83-this.time*1.1)*amp*1.8; const x=ox+crestX*along+waveDx*swell, y=oy+crestY*along+waveDy*swell; if(j===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }
+      ctx.stroke();
+    }
     if(this.weather==='storm'){ ctx.fillStyle='rgba(0,0,0,0.3)'; ctx.fillRect(0,0,W,H); ctx.strokeStyle='rgba(255,255,255,0.3)'; for(let i=0;i<20;i++){ const x=Math.random()*W,y=Math.random()*H; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-10,y+30); ctx.stroke(); } }
     if(this.weather==='fog'){ ctx.fillStyle='rgba(200,200,200,0.25)'; ctx.fillRect(0,0,W,H); }
     ctx.save();
@@ -763,7 +804,8 @@ export class Game {
     // vignette night
     if(night){ ctx.fillStyle='rgba(0,0,20,0.25)'; ctx.fillRect(0,0,W,H); }
     // weather label
-    ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(10,10,220,28); ctx.fillStyle='#fff'; ctx.font='13px sans-serif'; ctx.fillText(`${this.weather==='clear'?'☀️ Clear':this.weather==='storm'?'⛈️ Storm':this.weather==='fog'?'🌫️ Fog':'💨 Windy'}  ${night?'🌙 Night':'☀️ Day'}  Wind ${Math.round(this.wind.speed*10)}kn`,16,28);
+    const weatherLabel=`${this.weather==='clear'?'☀️ Clear':this.weather==='storm'?'⛈️ Storm':this.weather==='fog'?'🌫️ Fog':'💨 Windy'}  ${night?'🌙 Night':'☀️ Day'}  Wind ${Math.round(this.wind.speed*10)}kn @ ${Math.round(this.wind.dir*180/Math.PI)}°  🌊 ${this.seaState()}`;
+    ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(10,10,Math.min(W-20,360),30); ctx.fillStyle='#fff'; ctx.font='12px sans-serif'; ctx.fillText(weatherLabel,16,30,Math.max(80,W-32));
     this.drawThreatOverlay(ctx,W,H);
   }
   // ===== FIRST-PERSON VIEW: captain's eyes at the helm (ship) / sword in hand (foot) =====
@@ -773,7 +815,7 @@ export class Game {
     const isShip=this.mode==='ship';
     const fx=isShip?this.ship.x:this.player.x, fy=isShip?this.ship.y:this.player.y;
     const heading=isShip?this.ship.angle:this.player.angle;
-    const horizon=H*0.42, FOV=1.9; // ~110 degrees
+    const horizon=H*0.42+(isShip?this.ship.heave*4:0), FOV=1.9; // wave bob at captain's eye height
     // sky
     const sky=ctx.createLinearGradient(0,0,0,horizon); sky.addColorStop(0,night?'#050a1a':'#87ceeb'); sky.addColorStop(1,night?'#1a2a4a':'#cfe8f5');
     ctx.fillStyle=sky; ctx.fillRect(0,0,W,horizon+2);
@@ -783,7 +825,12 @@ export class Game {
     // sea
     const sea=ctx.createLinearGradient(0,horizon,0,H); sea.addColorStop(0,night?'#0a1a2f':'#2a7ab5'); sea.addColorStop(1,night?'#051020':'#1a4a6b');
     ctx.fillStyle=sea; ctx.fillRect(0,horizon,W,H-horizon);
-    ctx.strokeStyle='rgba(255,255,255,0.15)'; for(let i=0;i<14;i++){ const y=horizon+((i*37+this.time*30)%(H-horizon)); ctx.beginPath(); ctx.moveTo(0,y); for(let x=0;x<W;x+=50) ctx.lineTo(x,y+Math.sin(x*0.02+this.time+i)*4); ctx.stroke(); }
+    const viewWind=this.wind.dir-heading, swellAmp=this.waveScale();
+    ctx.strokeStyle=this.weather==='storm'?'rgba(255,255,255,0.26)':'rgba(255,255,255,0.16)';
+    for(let i=0;i<16;i++){ const base=horizon+((i*39+this.time*(24+this.wind.speed*18))%(H-horizon)); ctx.beginPath(); ctx.moveTo(0,base);
+      for(let x=40;x<=W;x+=40){ const diagonal=(x-W/2)*Math.sin(viewWind)*0.22, crest=Math.sin(x*0.018*Math.cos(viewWind)+this.time*1.4+i)*swellAmp*2.2; ctx.lineTo(x,base+diagonal+crest); }
+      ctx.stroke();
+    }
     if(this.weather==='storm'){ ctx.fillStyle='rgba(0,0,0,0.25)'; ctx.fillRect(0,0,W,H); }
     if(this.weather==='fog'){ ctx.fillStyle='rgba(200,200,200,0.3)'; ctx.fillRect(0,0,W,H); }
     // project world objects ahead (far -> near)
@@ -818,8 +865,11 @@ export class Game {
       ctx.fillStyle='#f1c40f'; ctx.beginPath(); ctx.arc(wx,wy,10,0,6.28); ctx.fill();
       ctx.fillStyle='#f39c12'; ctx.beginPath(); ctx.arc(wx-wr*0.7,wy+8,14,0,6.28); ctx.fill(); ctx.beginPath(); ctx.arc(wx+wr*0.7,wy+8,14,0,6.28); ctx.fill(); // hands on wheel
       // speed / sail readout
-      ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(W/2-110,H-46,220,30); ctx.fillStyle='#fff'; ctx.font='13px sans-serif'; ctx.textAlign='center';
-      ctx.fillText(`⛵ ${Math.round(Math.abs(this.ship.speed))}kn  Sail ${Math.round(this.ship.sail*100)}%  Hull ${Math.round(this.ship.hull)}${this.anchored?'  ⚓ Anchored':''}${this.grounded?'  🏖️ GROUNDED (S)':''}`,W/2,H-26); ctx.textAlign='left';
+      const wind=this.windOnSails();
+      const readoutWidth=Math.min(W-20,380);
+      ctx.fillStyle='rgba(0,0,0,0.58)'; ctx.fillRect(W/2-readoutWidth/2,H-62,readoutWidth,48); ctx.fillStyle='#fff'; ctx.font='12px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(`⛵ ${Math.round(Math.abs(this.ship.speed))} kn · Sail ${Math.round(this.ship.sail*100)}% · Hull ${Math.round(this.ship.hull)} · ${this.seaState()}`,W/2,H-42,readoutWidth-12);
+      ctx.fillText(`Wind: ${wind.point} (${Math.round(wind.efficiency*100)}% drive) · ${this.anchored?'⚓ Anchored':this.grounded?'🏖️ GROUNDED — reverse S':''}`,W/2,H-24,readoutWidth-12); ctx.textAlign='left';
     } else {
       // sword in hand (bottom-right), swings on attack
       const swing=this.player.swingAnim>0?Math.sin((1-this.player.swingAnim/0.25)*Math.PI)*40:0;
@@ -859,7 +909,10 @@ export class Game {
     ctx.restore();
   }
   drawShip(x,y,angle,color,name,isPlayerShip=false){
-    const ctx=this.ctx; ctx.save(); ctx.translate(x,y); ctx.rotate(angle);
+    const ctx=this.ctx;
+    if(isPlayerShip){ y+=this.ship.heave*3; angle+=this.ship.heel*0.055; }
+    ctx.save(); ctx.translate(x,y); ctx.rotate(angle);
+    if(isPlayerShip){ ctx.strokeStyle='rgba(225,248,255,.36)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-24,-7); ctx.quadraticCurveTo(-46,-13-this.ship.lateralSpeed*0.025,-70,-17-this.ship.lateralSpeed*0.05); ctx.moveTo(-24,7); ctx.quadraticCurveTo(-46,13-this.ship.lateralSpeed*0.025,-70,17-this.ship.lateralSpeed*0.05); ctx.stroke(); }
     // hull + deck
     ctx.fillStyle=color; ctx.beginPath(); ctx.moveTo(34,0); ctx.lineTo(-22,-16); ctx.lineTo(-32,0); ctx.lineTo(-22,16); ctx.closePath(); ctx.fill();
     ctx.fillStyle='#8a6d3b'; ctx.beginPath(); ctx.moveTo(24,0); ctx.lineTo(-16,-10); ctx.lineTo(-22,0); ctx.lineTo(-16,10); ctx.closePath(); ctx.fill();
