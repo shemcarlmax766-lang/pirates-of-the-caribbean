@@ -49,6 +49,7 @@ Original synth audio, particles/floaters, minimap + world map, settings (quality
 - Captain progression smoke test: stat application, escalating purchase costs, maximum-rank enforcement, appearance rendering, and save-field presence ✅
 - Explosion smoke test: blast creation, cannonball impact/ship-sinking chains, particle bursts, flash state, and Canvas effect drawing ✅
 - Sailing physics smoke test: headwind/downwind drive, helm response, heel, beam-swell leeway/heave, sea-state reporting, anchor hold, and reverse-to-free sandbar recovery ✅
+- Portable launcher smoke test: extracted ZIP starts a loopback server and serves the game shell without external resources ✅
 
 ## Honest limitations / unfinished
 - 2D top-down rendering (canvas) instead of UE5 3D — no skeletal animation or full physics engine; combat "animations" are arc/particle feedback. Sailing and swell response are a deterministic 2D approximation, not a hydrodynamic simulation.
