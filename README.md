@@ -5,12 +5,14 @@ A cinematic pirate action-adventure — **playable in the browser** (HTML5 Canva
 > Original IP. No copyrighted film characters, ships, dialogue or music. All art is canvas-drawn, all audio is WebAudio-synthesised.
 
 ## ▶ Play
-Open `index.html` via a local server (ES modules require http):
+**Standalone / outside the sandbox:** open `offline.html` directly in a modern browser. It bundles the game code and styles into one file, so it needs no server, sign-in, token, or internet connection.
+
+For development, open `index.html` via a local server (ES modules require http):
 ```bash
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
-Or use the Arena live preview.
+Rebuild the standalone file after changing source files with `npm install` then `npm run build:offline`. Or use the Arena live preview.
 
 ## 👁️ Camera — First-Person & Third-Person
 Press **`V`** (or the HUD *👁️ View* button, or Settings → Camera View) to switch anytime:

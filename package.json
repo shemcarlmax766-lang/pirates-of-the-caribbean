@@ -1,0 +1,12 @@
+{
+  "name": "legends-of-the-seven-seas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:offline": "node tools/build-offline.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
