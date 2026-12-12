@@ -46,13 +46,28 @@
   </div>
   <div id="objective"></div>
   <div id="hud-buttons">
-    <button id="hud-inventory">🎒 Inventory</button><button id="hud-journal">📜 Journal</button><button id="hud-map">🗺️ Map</button><button id="hud-ship">⛵ Ship</button><button id="hud-view">👁️ 3rd Person</button><button id="hud-skills">⚔️ Sword Skills</button><button id="hud-bounty">📜 Bounties</button><button id="hud-pause">⏸️ Pause</button>
+    <button id="hud-captain">🧭 Captain</button><button id="hud-inventory">🎒 Inventory</button><button id="hud-journal">📜 Journal</button><button id="hud-map">🗺️ Map</button><button id="hud-ship">⛵ Ship</button><button id="hud-view">👁️ 3rd Person</button><button id="hud-skills">⚔️ Sword Skills</button><button id="hud-bounty">📜 Bounties</button><button id="hud-pause">⏸️ Pause</button>
   </div>
   <div id="toast"></div>
 </div>
 
 <!-- DIALOGUE -->
 <div id="dialogue" class="screen" style="display:none"><div class="menu-box wide"><h3 id="dlg-who">Navigator</h3><p id="dlg-text"></p><div id="dlg-options"></div><button id="dlg-next">Continue ▶</button></div></div>
+
+<!-- CAPTAIN CUSTOMIZATION & PROGRESSION -->
+<div id="captain-screen" class="screen" style="display:none"><div class="menu-box wide"><h2>🧭 Captain — Appearance & Training</h2>
+  <div class="captain-layout"><div class="captain-preview"><canvas id="captain-preview" width="160" height="170"></canvas><div id="captain-summary"></div></div>
+  <div class="captain-editor"><h3>Customize your captain</h3>
+    <label>Captain's name <input id="captain-name" maxlength="20"></label>
+    <label>Coat color <select id="captain-coat"><option value="#8b4513">Weathered brown</option><option value="#172b4d">Navy blue</option><option value="#7b241c">Crimson</option><option value="#355e3b">Sea green</option><option value="#44304f">Deep violet</option><option value="#c4a35a">Sand gold</option></select></label>
+    <label>Skin tone <select id="captain-skin"><option value="#f1c7a5">Light</option><option value="#d9a37f">Warm</option><option value="#b97850">Bronze</option><option value="#875333">Brown</option><option value="#573522">Deep brown</option></select></label>
+    <label>Headwear <select id="captain-headwear"><option value="tricorn">Tricorn hat</option><option value="bandana">Bandana</option><option value="none">No hat</option></select></label>
+    <label>Beard <select id="captain-beard"><option value="short">Short beard</option><option value="full">Full beard</option><option value="none">Clean-shaven</option></select></label>
+    <button id="captain-apply">Apply appearance & save</button>
+  </div></div>
+  <h3>Permanent captain upgrades · spend gold</h3><p class="captain-note">Each rank costs more than the last. Upgrades persist with your save.</p><div id="captain-upgrades"></div>
+  <button data-close>Close ✕</button>
+</div></div>
 
 <!-- INVENTORY -->
 <div id="inventory" class="screen" style="display:none"><div class="menu-box wide"><h2>🎒 Inventory & Equipment</h2><div id="inv-gold"></div><div id="inv-list"></div><button data-close>Close ✕</button></div></div>

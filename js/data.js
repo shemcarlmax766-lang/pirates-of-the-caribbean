@@ -40,6 +40,14 @@ export const COMBO_CHAIN = [ // 3-hit light chain: dmg mult, arc, knockback
   { name:'Backhand', mult:1.1, arc:1.6, knock:0 },
   { name:'Finisher', mult:1.5, arc:2.2, knock:120 },
 ];
+
+// Captain upgrades are purchased with gold and permanently applied to the profile.
+export const CAPTAIN_UPGRADES = [
+  { id:'vitality', name:'Sea-Hardened Vitality', baseCost:150, maxLevel:5, effect:'+20 max health per rank' },
+  { id:'endurance', name:'Mariner Endurance', baseCost:140, maxLevel:5, effect:'+20 max stamina and +2 stamina regen per rank' },
+  { id:'swordsmanship', name:'Veteran Swordsmanship', baseCost:180, maxLevel:5, effect:'+5% sword damage per rank' },
+  { id:'agility', name:'Fleet-Footed Training', baseCost:160, maxLevel:5, effect:'+4% movement speed per rank' },
+];
 export const ITEMS = {
   rusty_sword:{ id:'rusty_sword', name:'Rusty Cutlass', type:'sword', icon:'⚔️', dmg:8, speed:1.0, range:70, price:0, desc:'A sailor\'s first blade. Slow but honest.' },
   captains_sword:{ id:'captains_sword', name:'Captain\'s Sabre', type:'sword', icon:'🗡️', dmg:16, speed:1.15, range:75, price:600, desc:'Balanced, keen, honest steel. Faster swings.' },

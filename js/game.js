@@ -1,6 +1,6 @@
 // LEGENDS OF THE SEVEN SEAS — Core Game Engine (modular systems in one runtime)
 // Systems: Player, Combat, Ship/Sailing, Naval, Quests, NPC, World, Weather, Day/Night
-import { CAMPAIGNS, ALL_MISSIONS, ITEMS, SHIP_CLASSES, FACTIONS, COMBAT_STYLES, NPC_DEFS, REGIONS, ENEMY_TYPES, CREW_TYPES, BOUNTIES, VAULTS, LADDERS, WRECKS, MISSION_TARGETS, SWORD_TECHNIQUES, COMBO_CHAIN, OBSTACLE_TYPES, OBSTACLE_SPAWNS } from './data.js';
+import { CAMPAIGNS, ALL_MISSIONS, ITEMS, SHIP_CLASSES, FACTIONS, COMBAT_STYLES, NPC_DEFS, REGIONS, ENEMY_TYPES, CREW_TYPES, BOUNTIES, VAULTS, LADDERS, WRECKS, MISSION_TARGETS, SWORD_TECHNIQUES, COMBO_CHAIN, CAPTAIN_UPGRADES, OBSTACLE_TYPES, OBSTACLE_SPAWNS } from './data.js';
 import { AudioManager } from './audio.js';
 import { SaveManager } from './save.js';
 
@@ -24,6 +24,8 @@ export class Game {
   }
   newGameState(){
     this.player={ name:'Wanderer', style:'duelist', x:620, y:620, vx:0, vy:0, hp:100, maxHp:100, stamina:100, maxStamina:100, gold:100, level:1, xp:0, angle:0, blocking:false, dodging:0, attackCd:0, combo:0, comboTimer:0, comboStep:0, lockOn:null, facing:1, onShip:false, swimming:false, dead:false, parryUntil:0, riposteReady:false, shadowReady:false, swordTrail:0, swingAnim:0 };
+    this.captainAppearance={coat:'#8b4513',skin:'#d9a37f',headwear:'tricorn',beard:'short'};
+    this.captainUpgrades={vitality:0,endurance:0,swordsmanship:0,agility:0};
     this.swordSkills=[]; this.crew=[]; this.bounty=null; this.missionNavalKills=0; this.missionKills=0; this.anchored=false; this.cannonPower=1; this.boarding=null; this.dummy={x:540,y:680,hp:9999,respawn:0}; this.laddersUsed=[]; this.wrecksLooted=[]; this.vaultsClaimed=[]; this.encounterTimer=45;
     this.obstacles=[]; this.grounded=false; this.obstacleWarnCd=0; this.spawnObstacles();
     this.projectiles=[]; this.hitIndicator={angle:0,time:-9,source:''}; this.incomingWarn={angle:0,time:-9,kind:''}; this.dangerText=''; this.dangerTime=-9; this.warnAudioCd=0;
@@ -173,6 +175,18 @@ export class Game {
     this.audio.sword();
   }
   toggleAnchor(){ this.anchored=!this.anchored; this.ship.anchored=this.anchored; this.ui.toast(this.anchored?'⚓ Anchor dropped — ship holds position':'⚓ Anchor raised'); }
+  buyCaptainUpgrade(id){
+    const upgrade=CAPTAIN_UPGRADES.find(x=>x.id===id); if(!upgrade) return {ok:false,reason:'Unknown upgrade'};
+    const level=this.captainUpgrades[id]||0;
+    if(level>=upgrade.maxLevel) return {ok:false,reason:'Already at maximum rank'};
+    const cost=upgrade.baseCost*(level+1);
+    if(this.player.gold<cost) return {ok:false,reason:`Need ${cost} gold`};
+    this.player.gold-=cost; this.captainUpgrades[id]=level+1;
+    if(id==='vitality'){ this.player.maxHp+=20; this.player.hp=Math.min(this.player.maxHp,this.player.hp+20); }
+    if(id==='endurance'){ this.player.maxStamina+=20; this.player.stamina=Math.min(this.player.maxStamina,this.player.stamina+20); }
+    this.autosave();
+    return {ok:true,cost,level:level+1,upgrade};
+  }
   // --- Damage helpers: every hit records direction for the hit-arrow indicator ---
   damagePlayer(amount,sx,sy,sourceName){
     if(this.player.dodging>0) return false; // i-frames: no hit, no arrow
@@ -316,7 +330,7 @@ export class Game {
     const step=COMBO_CHAIN[stepIndex]||COMBO_CHAIN[0];
     if(kind==='light') this.player.comboStep=(this.player.comboStep+1)%3; // next hit advances chain
     const comboBonus = this.hasSkill('combo_master')?0.16:0.08;
-    let dmg=this.swordDmg * (kind==='heavy'?1.6*st.heavy:step.mult*st.light) * (1+(this.player.combo-1)*comboBonus);
+    let dmg=this.swordDmg * (kind==='heavy'?1.6*st.heavy:step.mult*st.light) * (1+(this.player.combo-1)*comboBonus) * (1+(this.captainUpgrades.swordsmanship||0)*0.05);
     if(this.player.style==='shadow') dmg*=1.05;
     // riposte after parry
     if(this.player.riposteReady){ dmg*=2; this.player.riposteReady=false; this.floaters.push({x:this.player.x,y:this.player.y-50,text:'🤺 RIPOSTE!',life:1.2}); }
@@ -452,8 +466,8 @@ export class Game {
     this.ui.updateHUD();
   }
   autosave(){ SaveManager.save(this.slot, this.serialize()); }
-  serialize(){ const p={...this.player, lockOn:null}; return { player:p, inventory:this.inventory, equipped:this.equipped, shipsOwned:this.shipsOwned, currentShip:this.currentShip, ship:this.ship, reputation:this.reputation, quests:this.quests, discovered:this.discovered, decisions:this.decisions, settings:this.settings, slot:this.slot, swordSkills:this.swordSkills, crew:this.crew, cannonPower:this.cannonPower, laddersUsed:this.laddersUsed, wrecksLooted:this.wrecksLooted, vaultsClaimed:this.vaultsClaimed, explodedMines:this.obstacles.filter(o=>o.dead).map(o=>o.id) }; }
-  deserialize(s){ if(!s) return false; Object.assign(this.player,s.player); this.player.lockOn=null; this.inventory=s.inventory; this.equipped=s.equipped; this.shipsOwned=s.shipsOwned; this.currentShip=s.currentShip; this.ship=s.ship; this.reputation=s.reputation; this.quests=s.quests; this.discovered=s.discovered||['harbour']; this.decisions=s.decisions||[]; this.settings=s.settings||this.settings; this.slot=s.slot||1; this.swordSkills=s.swordSkills||[]; this.crew=s.crew||[]; this.cannonPower=s.cannonPower||1; this.laddersUsed=s.laddersUsed||[]; this.wrecksLooted=s.wrecksLooted||[]; this.vaultsClaimed=s.vaultsClaimed||[]; this.view=this.settings.view||'third'; this.spawnWorld(); if(s.explodedMines) for(const id of s.explodedMines){ const o=this.obstacles.find(x=>x.id===id); if(o) o.dead=true; } return true; }
+  serialize(){ const p={...this.player, lockOn:null}; return { player:p, inventory:this.inventory, equipped:this.equipped, shipsOwned:this.shipsOwned, currentShip:this.currentShip, ship:this.ship, reputation:this.reputation, quests:this.quests, discovered:this.discovered, decisions:this.decisions, settings:this.settings, slot:this.slot, swordSkills:this.swordSkills, crew:this.crew, cannonPower:this.cannonPower, captainAppearance:this.captainAppearance, captainUpgrades:this.captainUpgrades, laddersUsed:this.laddersUsed, wrecksLooted:this.wrecksLooted, vaultsClaimed:this.vaultsClaimed, explodedMines:this.obstacles.filter(o=>o.dead).map(o=>o.id) }; }
+  deserialize(s){ if(!s) return false; Object.assign(this.player,s.player); this.player.lockOn=null; this.inventory=s.inventory; this.equipped=s.equipped; this.shipsOwned=s.shipsOwned; this.currentShip=s.currentShip; this.ship=s.ship; this.reputation=s.reputation; this.quests=s.quests; this.discovered=s.discovered||['harbour']; this.decisions=s.decisions||[]; this.settings=s.settings||this.settings; this.slot=s.slot||1; this.swordSkills=s.swordSkills||[]; this.crew=s.crew||[]; this.cannonPower=s.cannonPower||1; this.captainAppearance={coat:'#8b4513',skin:'#d9a37f',headwear:'tricorn',beard:'short',...(s.captainAppearance||{})}; this.captainUpgrades={vitality:0,endurance:0,swordsmanship:0,agility:0,...(s.captainUpgrades||{})}; this.laddersUsed=s.laddersUsed||[]; this.wrecksLooted=s.wrecksLooted||[]; this.vaultsClaimed=s.vaultsClaimed||[]; this.view=this.settings.view||'third'; this.spawnWorld(); if(s.explodedMines) for(const id of s.explodedMines){ const o=this.obstacles.find(x=>x.id===id); if(o) o.dead=true; } return true; }
 
   update(dt){
     this.time+=dt; this.dayTime=(this.dayTime+dt*0.005)%1;
@@ -461,7 +475,7 @@ export class Game {
     this.player.attackCd=Math.max(0,this.player.attackCd-dt); this.player.comboTimer=Math.max(0,this.player.comboTimer-dt); if(this.player.comboTimer===0) this.player.combo=0;
     this.player.dodging=Math.max(0,this.player.dodging-dt);
     this.player.swingAnim=Math.max(0,(this.player.swingAnim||0)-dt); this.player.swordTrail=Math.max(0,(this.player.swordTrail||0)-dt);
-    this.player.stamina=Math.min(this.player.maxStamina,this.player.stamina+dt*22);
+    this.player.stamina=Math.min(this.player.maxStamina,this.player.stamina+dt*(22+(this.captainUpgrades.endurance||0)*2));
     this.ship.cannonCd=Math.max(0,this.ship.cannonCd-dt); this.ship.reload=Math.max(0,this.ship.reload-dt);
     this.shake=Math.max(0,this.shake-dt*10); this.warnAudioCd=Math.max(0,this.warnAudioCd-dt);
     // particles/floaters
@@ -493,7 +507,7 @@ export class Game {
     const p=this.player, st=this.style;
     let dx=(this.keys['d']?1:0)-(this.keys['a']?1:0), dy=(this.keys['s']?1:0)-(this.keys['w']?1:0);
     const sprint=(this.keys['shift'])?1.6:1;
-    const speed=180*st.speed*sprint*(p.dodging>0?2.2:1);
+    const speed=180*st.speed*(1+(this.captainUpgrades.agility||0)*0.04)*sprint*(p.dodging>0?2.2:1);
     if(p.dodging<=0){ p.vx=dx*speed; p.vy=dy*speed; }
     p.x+=p.vx*dt; p.y+=p.vy*dt;
     p.x=Math.max(20,Math.min(5200,p.x)); p.y=Math.max(20,Math.min(2200,p.y));
@@ -658,7 +672,7 @@ export class Game {
       ctx.fillStyle='#000'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText(e.name,e.x,e.y-26);
       ctx.fillStyle='#333'; ctx.fillRect(e.x-20,e.y-22,40,5); ctx.fillStyle='#e74c3c'; ctx.fillRect(e.x-20,e.y-22,40*(e.hp/e.maxHp),5); ctx.textAlign='left'; }
     // player + sword play visuals
-    if(this.mode==='foot'){ const p=this.player; ctx.fillStyle='#f39c12'; ctx.beginPath(); ctx.arc(p.x,p.y,14,0,6.28); ctx.fill(); ctx.fillStyle='#000'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center'; ctx.fillText('🏴‍☠️',p.x,p.y+4); ctx.fillText(p.name,p.x,p.y-22); ctx.textAlign='left';
+    if(this.mode==='foot'){ const p=this.player; this.drawCaptainAt(ctx,p.x,p.y,14); ctx.fillStyle='#000'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center'; ctx.fillText(p.name,p.x,p.y-25); ctx.textAlign='left';
       // sword: blade line + swing arc + trail
       const sword=ITEMS[this.equipped.sword]||ITEMS.rusty_sword; const reach=(sword.range||70)*0.6;
       ctx.strokeStyle=p.riposteReady?'#00d4ff':'#e8e8e8'; ctx.lineWidth=3;
@@ -749,6 +763,31 @@ export class Game {
     if(night){ ctx.fillStyle='rgba(0,0,20,0.2)'; ctx.fillRect(0,0,W,H); }
     this.drawThreatOverlay(ctx,W,H);
   }
+  drawCaptainAt(ctx,x,y,r,appearance=this.captainAppearance){
+    const a=appearance||{coat:'#8b4513',skin:'#d9a37f',headwear:'tricorn',beard:'short'};
+    ctx.save();
+    // coat and shoulders
+    ctx.fillStyle=a.coat||'#8b4513'; ctx.beginPath(); ctx.ellipse(x,y+r*0.22,r*0.78,r*0.66,0,0,6.28); ctx.fill();
+    // face
+    ctx.fillStyle=a.skin||'#d9a37f'; ctx.beginPath(); ctx.arc(x,y-r*0.38,r*0.48,0,6.28); ctx.fill();
+    // beard is a selectable visual, not a stat item
+    if(a.beard==='short'||a.beard==='full'){
+      ctx.fillStyle='#49342b'; ctx.beginPath();
+      if(a.beard==='full'){ ctx.moveTo(x-r*0.38,y-r*0.25); ctx.lineTo(x+r*0.38,y-r*0.25); ctx.lineTo(x+r*0.25,y+r*0.15); ctx.lineTo(x,y+r*0.35); ctx.lineTo(x-r*0.25,y+r*0.15); }
+      else { ctx.moveTo(x-r*0.3,y-r*0.08); ctx.lineTo(x+r*0.3,y-r*0.08); ctx.lineTo(x+r*0.22,y+r*0.1); ctx.lineTo(x-r*0.22,y+r*0.1); }
+      ctx.closePath(); ctx.fill();
+    }
+    // headwear
+    if(a.headwear==='tricorn'){
+      ctx.fillStyle='#2b241e'; ctx.beginPath(); ctx.moveTo(x-r*0.78,y-r*0.67); ctx.quadraticCurveTo(x-r*0.55,y-r*1.28,x,y-r*1.02); ctx.quadraticCurveTo(x+r*0.55,y-r*1.28,x+r*0.78,y-r*0.67); ctx.quadraticCurveTo(x,y-r*0.49,x-r*0.78,y-r*0.67); ctx.fill();
+    } else if(a.headwear==='bandana'){
+      ctx.fillStyle='#9d2933'; ctx.fillRect(x-r*0.47,y-r*0.84,r*0.94,r*0.22);
+      ctx.beginPath(); ctx.moveTo(x+r*0.38,y-r*0.76); ctx.lineTo(x+r*0.78,y-r*0.56); ctx.lineTo(x+r*0.37,y-r*0.56); ctx.fill();
+    }
+    // bright neckerchief makes the chosen outfit readable at small scale
+    ctx.fillStyle='#d4a62a'; ctx.beginPath(); ctx.moveTo(x-r*0.3,y-r*0.01); ctx.lineTo(x+r*0.3,y-r*0.01); ctx.lineTo(x,y+r*0.2); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
   drawShip(x,y,angle,color,name,isPlayerShip=false){
     const ctx=this.ctx; ctx.save(); ctx.translate(x,y); ctx.rotate(angle);
     // hull + deck
@@ -763,9 +802,7 @@ export class Game {
     // captain at the helm (player's ship only) — leans into turns while piloting
     if(isPlayerShip){
       ctx.save(); ctx.translate(-18+(this.captainLean||0)*6,0); ctx.rotate((this.captainLean||0)*0.4);
-      ctx.fillStyle='#f39c12'; ctx.beginPath(); ctx.arc(0,0,7,0,6.28); ctx.fill(); // captain body
-      ctx.fillStyle='#000'; ctx.font='9px sans-serif'; ctx.textAlign='center'; ctx.fillText('🏴‍☠️',0,3); ctx.textAlign='left';
-      ctx.fillStyle='#2c3e50'; ctx.fillRect(-5,-9,10,3); // tricorn hat
+      this.drawCaptainAt(ctx,0,0,7,this.captainAppearance);
       ctx.restore();
     }
     ctx.restore(); ctx.fillStyle='#fff'; ctx.font='11px sans-serif'; ctx.textAlign='center'; ctx.fillText(name,x,y-28); ctx.textAlign='left';

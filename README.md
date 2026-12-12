@@ -49,6 +49,7 @@ Press **`V`** (or the HUD *👁️ View* button, or Settings → Camera View) to
 - **Main menu:** Continue, New Game (name + 4 combat styles), Load (3 slots), Settings (volume/quality/music/SFX), Exit
 - **5 campaigns × 6 missions = 30 missions** (The Cursed Seas → The World's End), unlocking sequentially, with dialogue, choices, relics 1–7
 - **6 regions:** Royal Harbour, Emerald Isles, Forgotten Coast, Dead Waters, Iron Coast, Abyss — discovery, day/night, weather (clear/wind/storm/fog), wind
+- **Captain progression & customization:** HUD → Captain to rename your captain and change coat color, skin tone, headwear, and beard; the customized captain appears on foot and at the ship's helm. Buy up to five permanent ranks in vitality, endurance, swordsmanship, and agility with gold; their stat effects and appearance persist in saves.
 - **Sword play:** 3-hit combos, parry/riposte, dodge i-frames, lock-on, finishers, enemy block/parry/stagger, 8 unlockable techniques, training dummy, 4 swords (dmg/speed/range)
 - **Sailing & naval:** 5 ship classes, sails + anchor, wind, cannons, enemy ship AI, hull damage, sinking, **boarding & capture**, crew hiring (sailor/gunner/lookout/medic), random sea encounters
 - **⚠️ Sea obstacles (29 hazards):** 🪨 Rocks (heavy speed-scaled damage + bounce), 🪸 Reefs (scrape + drag), 🏖️ Sandbars (ground you — reverse `S` to free), 🌀 Whirlpools (pull + spin + hull damage), 🛳️ Wrecks, 💣 Naval mines (one-shot explosion, saved). Compass/minimap warnings, Lookout crew sees further, enemy ships avoid hazards (or wreck on them!)

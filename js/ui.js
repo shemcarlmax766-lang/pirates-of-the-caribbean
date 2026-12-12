@@ -1,5 +1,5 @@
 // UI Manager — all menus functional, no dead buttons
-import { CAMPAIGNS, ALL_MISSIONS, ITEMS, SHIP_CLASSES, FACTIONS, COMBAT_STYLES, REGIONS, SWORD_TECHNIQUES, CREW_TYPES, BOUNTIES, OBSTACLE_TYPES } from './data.js';
+import { CAMPAIGNS, ALL_MISSIONS, ITEMS, SHIP_CLASSES, FACTIONS, COMBAT_STYLES, REGIONS, SWORD_TECHNIQUES, CREW_TYPES, BOUNTIES, CAPTAIN_UPGRADES, OBSTACLE_TYPES } from './data.js';
 import { SaveManager } from './save.js';
 
 export class UI {
@@ -10,7 +10,7 @@ export class UI {
       inventory:document.getElementById('inventory'), journal:document.getElementById('journal'), map:document.getElementById('world-map'),
       shipMenu:document.getElementById('ship-menu'), settings:document.getElementById('settings'), pause:document.getElementById('pause'),
       dialogue:document.getElementById('dialogue'), shop:document.getElementById('shop'), death:document.getElementById('death'), victory:document.getElementById('victory'),
-      skills:document.getElementById('skills'), bounty:document.getElementById('bounty'), exitScr:document.getElementById('exit-screen'),
+      skills:document.getElementById('skills'), bounty:document.getElementById('bounty'), captain:document.getElementById('captain-screen'), exitScr:document.getElementById('exit-screen'),
       toast:document.getElementById('toast'), objective:document.getElementById('objective'), compass:document.getElementById('compass'),
     };
     this.bind();
@@ -37,6 +37,10 @@ export class UI {
     };
     document.getElementById('btn-create-back').onclick=()=>{ this.hideAll(); this.el.menu.style.display='flex'; };
     // HUD buttons
+    document.getElementById('hud-captain').onclick=()=>this.showCaptain();
+    document.getElementById('captain-apply').onclick=()=>this.applyCaptainAppearance();
+    ['captain-coat','captain-skin','captain-headwear','captain-beard'].forEach(id=>document.getElementById(id).onchange=()=>this.previewCaptain());
+    document.getElementById('captain-name').oninput=()=>this.previewCaptain();
     document.getElementById('hud-inventory').onclick=()=>this.showInventory();
     document.getElementById('hud-journal').onclick=()=>this.showJournal();
     document.getElementById('hud-map').onclick=()=>this.showMap();
@@ -65,6 +69,43 @@ export class UI {
     document.getElementById('btn-victory-continue').onclick=()=>{ this.hideAll(); g.state='play'; this.el.hud.style.display='block'; this.toast('Free roam: explore, hunt treasure, sink fleets!'); };
   }
   hideAll(){ Object.values(this.el).forEach(e=>{ if(e&&e.style) e.style.display='none'; }); }
+  readCaptainAppearance(){
+    return {coat:document.getElementById('captain-coat').value,skin:document.getElementById('captain-skin').value,headwear:document.getElementById('captain-headwear').value,beard:document.getElementById('captain-beard').value};
+  }
+  previewCaptain(){
+    const canvas=document.getElementById('captain-preview'), ctx=canvas.getContext('2d');
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const grad=ctx.createRadialGradient(80,70,5,80,80,85); grad.addColorStop(0,'#44616a'); grad.addColorStop(1,'#101820');
+    ctx.fillStyle=grad; ctx.fillRect(0,0,canvas.width,canvas.height);
+    this.game.drawCaptainAt(ctx,80,78,31,this.readCaptainAppearance());
+    const g=this.game;
+    document.getElementById('captain-summary').textContent=`${document.getElementById('captain-name').value||g.player.name} · ${COMBAT_STYLES[g.player.style].name}\nHealth ${g.player.maxHp} · Stamina ${g.player.maxStamina} · Lv ${g.player.level}`;
+  }
+  showCaptain(){
+    const g=this.game, a=g.captainAppearance||{}; this.el.captain.style.display='flex';
+    document.getElementById('captain-name').value=g.player.name;
+    document.getElementById('captain-coat').value=a.coat||'#8b4513';
+    document.getElementById('captain-skin').value=a.skin||'#d9a37f';
+    document.getElementById('captain-headwear').value=a.headwear||'tricorn';
+    document.getElementById('captain-beard').value=a.beard||'short';
+    this.previewCaptain(); this.renderCaptainUpgrades();
+  }
+  applyCaptainAppearance(){
+    const g=this.game, name=document.getElementById('captain-name').value.trim().slice(0,20)||'Wanderer';
+    g.player.name=name; g.captainAppearance=this.readCaptainAppearance(); g.autosave();
+    this.previewCaptain(); this.updateHUD(); this.toast('⚓ Captain appearance saved.');
+  }
+  renderCaptainUpgrades(){
+    const g=this.game, list=document.getElementById('captain-upgrades'); list.innerHTML='';
+    CAPTAIN_UPGRADES.forEach(u=>{
+      const level=g.captainUpgrades[u.id]||0, cost=u.baseCost*(level+1), maxed=level>=u.maxLevel;
+      const card=document.createElement('div'); card.className='inv-item';
+      card.innerHTML=`<b>${u.name}</b> · Rank ${level}/${u.maxLevel}<br><small>${u.effect}</small><br><small>${maxed?'Fully trained':`Next rank: ${cost} gold`}</small>`;
+      const button=document.createElement('button'); button.textContent=maxed?'Maximum rank':`Train · ${cost} 🪙`; button.disabled=maxed;
+      button.onclick=()=>{ const result=g.buyCaptainUpgrade(u.id); if(!result.ok){ this.toast(result.reason); return; } this.toast(`⬆️ ${u.name} · Rank ${result.level}`); this.renderCaptainUpgrades(); this.previewCaptain(); this.updateHUD(); };
+      card.appendChild(button); list.appendChild(card);
+    });
+  }
   toast(msg){ const t=this.el.toast; t.textContent=msg; t.style.display='block'; clearTimeout(this._tt); this._tt=setTimeout(()=>t.style.display='none',4000); }
   toggleLock(){ const g=this.game; const alive=g.enemies.filter(e=>!e.dead); if(!alive.length){ this.toast('No enemy to lock onto.'); return; } alive.sort((a,b)=>Math.hypot(a.x-g.player.x,a.y-g.player.y)-Math.hypot(b.x-g.player.x,b.y-g.player.y)); g.player.lockOn=alive[0]; this.toast('🎯 Locked: '+alive[0].name); }
   updateHUD(){
