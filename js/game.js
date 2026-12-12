@@ -26,6 +26,7 @@ export class Game {
     this.player={ name:'Wanderer', style:'duelist', x:620, y:620, vx:0, vy:0, hp:100, maxHp:100, stamina:100, maxStamina:100, gold:100, level:1, xp:0, angle:0, blocking:false, dodging:0, attackCd:0, combo:0, comboTimer:0, comboStep:0, lockOn:null, facing:1, onShip:false, swimming:false, dead:false, parryUntil:0, riposteReady:false, shadowReady:false, swordTrail:0, swingAnim:0 };
     this.swordSkills=[]; this.crew=[]; this.bounty=null; this.missionNavalKills=0; this.missionKills=0; this.anchored=false; this.cannonPower=1; this.boarding=null; this.dummy={x:540,y:680,hp:9999,respawn:0}; this.laddersUsed=[]; this.wrecksLooted=[]; this.vaultsClaimed=[]; this.encounterTimer=45;
     this.obstacles=[]; this.grounded=false; this.obstacleWarnCd=0; this.spawnObstacles();
+    this.projectiles=[]; this.hitIndicator={angle:0,time:-9,source:''}; this.incomingWarn={angle:0,time:-9,kind:''}; this.dangerText=''; this.dangerTime=-9; this.warnAudioCd=0;
     this.inventory=['rusty_sword','rum']; this.equipped={ sword:'rusty_sword', pistol:null, clothing:null };
     this.shipsOwned=['sloop']; this.currentShip='sloop';
     this.ship={ x:900, y:700, angle:0, speed:0, sail:0, hull:60, maxHull:60, cannonCd:0, reload:0, anchored:false };
@@ -57,7 +58,7 @@ export class Game {
       if(t.pull && d<o.radius+90){
         const pull=(1-d/(o.radius+90))*140;
         s.x-=dx/d*pull*dt; s.y-=dy/d*pull*dt; s.angle+=dt*1.2; // spin!
-        if(d<o.radius*0.45){ s.hull-=t.dmg*dt*2; this.shake=Math.max(this.shake,3); if(this.obstacleWarnCd<=0){ this.obstacleWarnCd=2; this.ui.toast('🌀 Whirlpool! Sail out — hull taking damage!'); } }
+        if(d<o.radius*0.45){ this.damageShip(t.dmg*dt*2,o.x,o.y,'Whirlpool'); if(this.obstacleWarnCd<=0){ this.obstacleWarnCd=2; this.ui.toast('🌀 Whirlpool! Sail out — hull taking damage!'); } }
         continue;
       }
       if(d>=minD) continue;
@@ -69,7 +70,7 @@ export class Game {
         continue;
       }
       if(t.explode){ // mine: one-shot explosion
-        o.dead=true; s.hull-=t.dmg; this.shake=12; this.audio.cannon();
+        o.dead=true; this.damageShip(t.dmg,o.x,o.y,'Naval mine'); this.shake=12;
         for(let i=0;i<20;i++) this.particles.push({x:o.x,y:o.y,vx:(Math.random()-0.5)*300,vy:(Math.random()-0.5)*300,life:0.6,color:'#ff6600'});
         this.floaters.push({x:s.x,y:s.y-60,text:'💣 MINE! -'+t.dmg+' hull',life:1.5});
         this.ui.toast('💣 Naval mine exploded! -'+t.dmg+' hull. Watch the Iron Coast lanes!');
@@ -82,7 +83,7 @@ export class Game {
       o.hitCd=1.0;
       const impact=Math.abs(s.speed);
       const dmg=Math.round(t.dmg*(0.5+impact/180));
-      s.hull-=dmg; this.shake=Math.max(this.shake,5+impact/40); this.audio.crash?this.audio.crash():this.audio.cannon();
+      this.damageShip(dmg,o.x,o.y,t.name); this.shake=Math.max(this.shake,5+impact/40);
       for(let i=0;i<10;i++) this.particles.push({x:s.x,y:s.y,vx:(Math.random()-0.5)*250,vy:(Math.random()-0.5)*250,life:0.5,color:'#ffffff'});
       this.floaters.push({x:s.x,y:s.y-60,text:`${t.icon} ${t.name}! -${dmg} hull`,life:1.5});
       this.ui.toast(`${t.icon} Collision with ${t.name}! -${dmg} hull. Slow down near hazards!`);
@@ -172,6 +173,79 @@ export class Game {
     this.audio.sword();
   }
   toggleAnchor(){ this.anchored=!this.anchored; this.ship.anchored=this.anchored; this.ui.toast(this.anchored?'⚓ Anchor dropped — ship holds position':'⚓ Anchor raised'); }
+  // --- Damage helpers: every hit records direction for the hit-arrow indicator ---
+  damagePlayer(amount,sx,sy,sourceName){
+    if(this.player.dodging>0) return false; // i-frames: no hit, no arrow
+    this.player.hp-=amount*(this.equipped.clothing?0.85:1);
+    this.hitIndicator={angle:Math.atan2(sy-this.player.y,sx-this.player.x),time:this.time,source:sourceName||''};
+    this.dangerText=sourceName?`HIT BY ${String(sourceName).toUpperCase()}`:'UNDER ATTACK'; this.dangerTime=this.time;
+    this.audio.hit(); this.shake=Math.max(this.shake,4);
+    if(this.player.hp<=0){ this.player.hp=0; this.state='dead'; this.ui.showDeath(); }
+    return true;
+  }
+  damageShip(amount,sx,sy,sourceName){
+    this.ship.hull-=amount;
+    this.hitIndicator={angle:Math.atan2(sy-this.ship.y,sx-this.ship.x),time:this.time,source:sourceName||''};
+    this.dangerText=sourceName?`HULL HIT: ${String(sourceName).toUpperCase()}`:'SHIP UNDER FIRE'; this.dangerTime=this.time;
+    if(amount>=1){ this.audio.cannon(); this.shake=Math.max(this.shake,5); this.floaters.push({x:this.ship.x,y:this.ship.y-50,text:'💥 Hull -'+Math.round(amount),life:1}); }
+    if(this.ship.hull<=0){ this.ship.hull=20; this.ui.toast('🚢 Hull critical! Repair at the shipyard (Ship menu).'); }
+  }
+  warnIncoming(sx,sy,kind){
+    this.incomingWarn={angle:Math.atan2(sy-(this.mode==='ship'?this.ship.y:this.player.y),sx-(this.mode==='ship'?this.ship.x:this.player.x)),time:this.time,kind};
+    this.dangerText=kind==='cannonball'?'INCOMING CANNON FIRE':kind==='melee'?'INCOMING ATTACK':`${String(kind||'').toUpperCase()} INCOMING`; this.dangerTime=this.time;
+    if(this.warnAudioCd<=0){ this.warnAudioCd=1.2; this.audio.tone?this.audio.tone(880,0.15,'square',0.15):null; }
+  }
+  fireProjectile(x,y,angle,speed,dmg,from){
+    this.projectiles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,dmg,from,life:1.2});
+  }
+  updateProjectiles(dt){
+    for(const p of this.projectiles){
+      p.x+=p.vx*dt; p.y+=p.vy*dt; p.life-=dt;
+      // hit obstacles
+      for(const o of this.obstacles){ if(!o.dead&&Math.hypot(o.x-p.x,o.y-p.y)<o.radius+6){ p.life=0; this.particles.push({x:p.x,y:p.y,vx:0,vy:0,life:0.3,color:'#ffaa00'}); break; } }
+      if(p.life<=0) continue;
+      if(p.from==='enemy'){
+        // incoming-fire warning while ball is inbound toward the player
+        const fx=this.mode==='ship'?this.ship.x:this.player.x, fy=this.mode==='ship'?this.ship.y:this.player.y;
+        const d=Math.hypot(fx-p.x,fy-p.y);
+        const heading=Math.atan2(p.vy,p.vx), toPlayer=Math.atan2(fy-p.y,fx-p.x);
+        let diff=Math.abs(heading-toPlayer); if(diff>Math.PI) diff=Math.PI*2-diff;
+        if(d<280&&diff<0.5) this.warnIncoming(p.x,p.y,'cannonball');
+        if(d<36){ p.life=0; if(this.mode==='ship') this.damageShip(p.dmg,p.x,p.y,'Enemy cannonball'); else this.damagePlayer(p.dmg,p.x,p.y,'Cannonball'); }
+      } else {
+        for(const s of this.ships){ if(s.hostile&&!s.dead&&Math.hypot(s.x-p.x,s.y-p.y)<36){ p.life=0; s.hull-=p.dmg; this.floaters.push({x:s.x,y:s.y-40,text:'💥 '+Math.round(p.dmg),life:1}); if(s.hull<=0){ s.dead=true; this.quests.navalKills++; this.missionNavalKills++; this.player.gold+=200; this.ui.toast('💥 Enemy ship sunk! +200 gold'); const m=ALL_MISSIONS[this.quests.currentIndex]; if(m&&m.type==='naval'&&this.missionNavalKills>=m.count) this.completeMission(); if(this.bounty&&this.bounty.type==='naval'){ this.bounty.progress=(this.bounty.progress||0)+1; if(this.bounty.progress>=this.bounty.count) this.completeBounty(); } if(m&&m.type==='boss'&&m.enemy==='beast') this.completeMission(); } break; } }
+        for(const e of this.enemies){ if(!e.dead&&Math.hypot(e.x-p.x,e.y-p.y)<24){ p.life=0; e.hp-=p.dmg; if(e.hp<=0) this.killEnemy(e); break; } }
+      }
+    }
+    this.projectiles=this.projectiles.filter(p=>p.life>0);
+  }
+  drawThreatOverlay(ctx,W,H){
+    const heading=this.view==='first'?(this.mode==='ship'?this.ship.angle:this.player.angle):0;
+    const drawArrow=(entry,color,label,age,maxAge,radius)=>{
+      const remaining=1-age/maxAge; if(remaining<=0) return;
+      let a=entry.angle-heading; while(a>Math.PI)a-=Math.PI*2; while(a<-Math.PI)a+=Math.PI*2;
+      const x=W/2+Math.cos(a)*radius, y=H/2+Math.sin(a)*radius;
+      ctx.save(); ctx.globalAlpha=Math.min(1,remaining*2.5); ctx.translate(x,y); ctx.rotate(a);
+      ctx.fillStyle=color; ctx.shadowColor=color; ctx.shadowBlur=16;
+      ctx.beginPath(); ctx.moveTo(18,0); ctx.lineTo(-12,-11); ctx.lineTo(-7,0); ctx.lineTo(-12,11); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.save(); ctx.globalAlpha=Math.min(1,remaining*2.5); ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center';
+      ctx.fillText(label, x, y+27); ctx.restore();
+    };
+    const hitAge=this.time-this.hitIndicator.time, warnAge=this.time-this.incomingWarn.time;
+    drawArrow(this.incomingWarn,'#ffb000','DANGER',warnAge,1.25,Math.min(W,H)*0.39);
+    drawArrow(this.hitIndicator,'#ff394a','HIT FROM',hitAge,1.4,Math.min(W,H)*0.32);
+    const dangerAge=this.time-this.dangerTime;
+    if(dangerAge<1.5){
+      const alpha=Math.max(0,1-dangerAge/1.5);
+      ctx.save(); ctx.globalAlpha=alpha*0.65;
+      const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.22,W/2,H/2,Math.max(W,H)*0.72);
+      vg.addColorStop(0,'rgba(255,0,0,0)'); vg.addColorStop(1,'rgba(200,0,20,0.8)');
+      ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+      ctx.globalAlpha=alpha; ctx.fillStyle='#ffdfdf'; ctx.font='bold 17px sans-serif'; ctx.textAlign='center';
+      ctx.shadowColor='#8b0000'; ctx.shadowBlur=10; ctx.fillText(this.dangerText,W/2,62); ctx.restore();
+    }
+  }
   toggleView(){
     this.view=this.view==='third'?'first':'third'; this.settings.view=this.view;
     this.ui.toast(this.view==='first'
@@ -328,11 +402,9 @@ export class Game {
     const cls=SHIP_CLASSES.find(s=>s.id===this.currentShip);
     const gunnerBonus=this.crew.filter(c=>c==='gunner').length*0.15;
     this.ship.cannonCd=Math.max(0.3,0.8-gunnerBonus); this.audio.cannon(); this.shake=6;
-    let hit=false;
-    for(const s of this.ships){ if(s.hostile && Math.hypot(s.x-this.ship.x,s.y-this.ship.y)<380){ const dmg=18*cls.cannons/4*this.cannonPower; s.hull-=dmg; hit=true; this.floaters.push({x:s.x,y:s.y-40,text:'💥 '+Math.round(dmg),life:1}); if(s.hull<=0 && !s.dead){ s.dead=true; this.quests.navalKills++; this.missionNavalKills++; this.player.gold+=200; this.ui.toast('💥 Enemy ship sunk! +200 gold'); const m=ALL_MISSIONS[this.quests.currentIndex]; if(m&&m.type==='naval'&&this.missionNavalKills>=m.count) this.completeMission(); if(this.bounty&&this.bounty.type==='naval'){ this.bounty.progress=(this.bounty.progress||0)+1; if(this.bounty.progress>=this.bounty.count) this.completeBounty(); } if(m&&m.type==='boss'&&m.enemy==='beast') this.completeMission(); } } }
-    // also hit leviathan/beast enemies on foot? beast is ship encounter
-    for(const e of this.enemies){ if(!e.dead && Math.hypot(e.x-this.ship.x,e.y-this.ship.y)<380){ e.hp-=25; if(e.hp<=0) this.killEnemy(e); hit=true; } }
-    if(!hit) this.ui.toast('💨 Cannon fired — no target in range (380px). Sail closer!');
+    const dmg=18*cls.cannons/4*this.cannonPower;
+    // fire a visible cannonball forward (first-person: straight ahead; third: ship heading)
+    this.fireProjectile(this.ship.x+Math.cos(this.ship.angle)*40,this.ship.y+Math.sin(this.ship.angle)*40,this.ship.angle,600,dmg,'player');
     this.particles.push({x:this.ship.x+Math.cos(this.ship.angle)*40,y:this.ship.y+Math.sin(this.ship.angle)*40,vx:0,vy:0,life:0.4,color:'#ffaa00'});
   }
   reloadCannons(){ this.ship.reload=1.5; this.ui.toast('🔄 Reloading cannons...'); }
@@ -391,11 +463,12 @@ export class Game {
     this.player.swingAnim=Math.max(0,(this.player.swingAnim||0)-dt); this.player.swordTrail=Math.max(0,(this.player.swordTrail||0)-dt);
     this.player.stamina=Math.min(this.player.maxStamina,this.player.stamina+dt*22);
     this.ship.cannonCd=Math.max(0,this.ship.cannonCd-dt); this.ship.reload=Math.max(0,this.ship.reload-dt);
-    this.shake=Math.max(0,this.shake-dt*10);
+    this.shake=Math.max(0,this.shake-dt*10); this.warnAudioCd=Math.max(0,this.warnAudioCd-dt);
     // particles/floaters
     this.particles=this.particles.filter(p=>{p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;return p.life>0;});
     this.floaters=this.floaters.filter(f=>{f.life-=dt;f.y-=30*dt;return f.life>0;});
     if(this.state!=='play') return;
+    this.updateProjectiles(dt);
     if(this.mode==='foot') this.updateFoot(dt); else this.updateShip(dt);
     this.updateEnemies(dt); this.updateShips(dt);
     // random sea encounters while sailing
@@ -477,8 +550,9 @@ export class Game {
       if(d<350){
         const ang=Math.atan2(focus.y-e.y,focus.x-e.x); e.angle=ang;
         if(d>40){ e.x+=Math.cos(ang)*e.speed*60*dt; e.y+=Math.sin(ang)*e.speed*60*dt; }
-        else if(e.atkCd<=0 && e.windup<=0){ e.windup=0.4; e.atkCd=1.2; } // telegraph: flashes before striking
-        else if(e.atkCd>0 && e.windup<=0 && d<55){
+        else if(e.atkCd<=0 && e.windup<=0){ e.windup=0.4; e.atkCd=1.2; e.strikeDone=false; this.warnIncoming(e.x,e.y,'melee'); } // telegraph: flashes red + warning arrow
+        else if(e.atkCd>0 && e.windup<=0 && d<55 && !e.strikeDone){
+          e.strikeDone=true;
           // strike lands now
           if(this.player.dodging>0){ this.floaters.push({x:this.player.x,y:this.player.y-40,text:'💨 Dodged!',life:0.8}); }
           else if(this.time<this.player.parryUntil){ // PARRY!
@@ -490,7 +564,7 @@ export class Game {
             this.ui.toast('🤺 Parry! Enemy staggered — strike now!');
           }
           else if(this.player.blocking){ this.ui.toast('🛡️ Blocked!'); this.audio.hit(); }
-          else { this.player.hp-=e.dmg*(this.equipped.clothing?0.85:1); this.audio.hit(); this.shake=4; if(this.player.hp<=0){ this.player.hp=0; this.state='dead'; this.ui.showDeath(); } }
+          else { this.damagePlayer(e.dmg,e.x,e.y,e.name); }
         }
       }
     }
@@ -510,7 +584,13 @@ export class Game {
       if(s.hostile && d<500 && this.mode==='ship'){
         const ang=Math.atan2(this.ship.y-s.y,this.ship.x-s.x); s.angle+= (ang-s.angle)*dt*0.5;
         s.x+=Math.cos(s.angle)*s.speed*40*dt; s.y+=Math.sin(s.angle)*s.speed*40*dt;
-        if(d<300 && s.cd<=0){ s.cd=2; this.ship.hull-=8; this.audio.cannon(); this.shake=5; this.floaters.push({x:this.ship.x,y:this.ship.y-50,text:'💥 Hull -8',life:1}); if(this.ship.hull<=0){ this.ship.hull=20; this.ui.toast('🚢 Hull critical! Repair at harbour shipyard (Ship menu).'); } }
+        if(d<300){
+          if(s.cd<=0){
+            if(!s.preFire){ s.preFire=true; s.cd=0.75; } // give the player a readable warning window
+            else { s.preFire=false; s.cd=2.2; this.audio.cannon(); const fireAng=Math.atan2(this.ship.y-s.y,this.ship.x-s.x); this.fireProjectile(s.x+Math.cos(fireAng)*30,s.y+Math.sin(fireAng)*30,fireAng,340,8,'enemy'); }
+          }
+          if(s.preFire) this.warnIncoming(s.x,s.y,'enemy ship');
+        } else { s.preFire=false; }
       } else { s.x+=Math.cos(s.angle)*s.speed*20*dt; s.y+=Math.sin(s.angle)*s.speed*20*dt; if(Math.random()<0.001) s.angle+=1; }
     }
   }
@@ -564,6 +644,8 @@ export class Game {
       else { ctx.fillStyle='#7f8c8d'; ctx.beginPath(); ctx.moveTo(o.x,o.y-o.radius); ctx.lineTo(o.x+o.radius,o.y+o.radius*0.6); ctx.lineTo(o.x-o.radius,o.y+o.radius*0.6); ctx.closePath(); ctx.fill(); }
       ctx.fillStyle='rgba(255,255,255,0.85)'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText(t.icon+' '+t.name,o.x,o.y-o.radius-10); ctx.textAlign='left';
     }
+    // visible cannonballs
+    for(const p of this.projectiles){ ctx.fillStyle=p.from==='enemy'?'#ff7b35':'#ffd45a'; ctx.shadowColor=ctx.fillStyle; ctx.shadowBlur=10; ctx.beginPath(); ctx.arc(p.x,p.y,6,0,6.28); ctx.fill(); ctx.shadowBlur=0; }
     // enemy ships
     for(const s of this.ships){ if(s.dead) continue; this.drawShip(s.x,s.y,s.angle,s.hostile?'#7b241c':'#2e4053',s.name); }
     // player ship
@@ -599,6 +681,7 @@ export class Game {
     if(night){ ctx.fillStyle='rgba(0,0,20,0.25)'; ctx.fillRect(0,0,W,H); }
     // weather label
     ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(10,10,220,28); ctx.fillStyle='#fff'; ctx.font='13px sans-serif'; ctx.fillText(`${this.weather==='clear'?'☀️ Clear':this.weather==='storm'?'⛈️ Storm':this.weather==='fog'?'🌫️ Fog':'💨 Windy'}  ${night?'🌙 Night':'☀️ Day'}  Wind ${Math.round(this.wind.speed*10)}kn`,16,28);
+    this.drawThreatOverlay(ctx,W,H);
   }
   // ===== FIRST-PERSON VIEW: captain's eyes at the helm (ship) / sword in hand (foot) =====
   renderFirstPerson(){
@@ -630,6 +713,7 @@ export class Game {
     const lands=[{x:650,y:550,w:500,h:400,name:'Port Royal'},{x:1700,y:450,w:400,h:300,name:'Emerald Isles'},{x:1700,y:1450,w:400,h:300,name:'Forgotten Coast'},{x:3100,y:450,w:400,h:300,name:'Dead Waters'},{x:3100,y:1450,w:400,h:300,name:'Iron Coast'},{x:4500,y:950,w:400,h:300,name:'The Abyss'}];
     for(const l of lands){ const p=proj(l.x,l.y,180); if(p) drawables.push({p,draw:()=>{ ctx.fillStyle='#3a7d44'; ctx.beginPath(); ctx.ellipse(p.sx,p.sy,p.size,p.size*0.35,0,0,6.28); ctx.fill(); ctx.fillStyle='#fff'; ctx.font=`${Math.max(10,p.size*0.12)}px serif`; ctx.textAlign='center'; ctx.fillText(l.name,p.sx,p.sy-p.size*0.3); ctx.textAlign='left'; }}); }
     for(const o of this.obstacles){ if(o.dead) continue; const p=proj(o.x,o.y,40); if(p) drawables.push({p,draw:()=>{ ctx.font=`${p.size}px serif`; ctx.textAlign='center'; ctx.fillText(OBSTACLE_TYPES[o.type].icon,p.sx,p.sy); ctx.fillStyle='rgba(255,255,255,0.8)'; ctx.font='10px sans-serif'; ctx.fillText(OBSTACLE_TYPES[o.type].name,p.sx,p.sy-p.size*0.6); ctx.textAlign='left'; }}); }
+    for(const p of this.projectiles){ const q=proj(p.x,p.y,10); if(q) drawables.push({p:q,draw:()=>{ ctx.fillStyle=p.from==='enemy'?'#ff7b35':'#ffd45a'; ctx.beginPath(); ctx.arc(q.sx,q.sy,Math.max(3,q.size*0.45),0,6.28); ctx.fill(); }}); }
     for(const s of this.ships){ if(s.dead) continue; const p=proj(s.x,s.y,70); if(p) drawables.push({p,draw:()=>{ ctx.fillStyle=s.hostile?'#7b241c':'#2e4053'; ctx.beginPath(); ctx.moveTo(p.sx,p.sy-p.size); ctx.lineTo(p.sx-p.size,p.sy); ctx.lineTo(p.sx+p.size,p.sy); ctx.closePath(); ctx.fill(); ctx.fillStyle='#fff'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText(s.name,p.sx,p.sy-p.size-6); ctx.textAlign='left'; }}); }
     if(!isShip) for(const e of this.enemies){ if(e.dead) continue; const p=proj(e.x,e.y,30); if(p) drawables.push({p,draw:()=>{ ctx.fillStyle=(e.windup||0)>0?'#ff4444':e.color; ctx.beginPath(); ctx.arc(p.sx,p.sy,p.size*0.5,0,6.28); ctx.fill(); ctx.fillStyle='#fff'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText(e.name,p.sx,p.sy-p.size*0.7); ctx.textAlign='left'; }}); }
     const m=ALL_MISSIONS[this.quests.currentIndex];
@@ -663,6 +747,7 @@ export class Game {
     if(isShip){ ctx.strokeStyle='rgba(255,255,255,0.8)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(W/2-12,horizon+40); ctx.lineTo(W/2+12,horizon+40); ctx.moveTo(W/2,horizon+28); ctx.lineTo(W/2,horizon+52); ctx.stroke(); }
     ctx.fillStyle='rgba(0,0,0,0.5)'; ctx.fillRect(10,10,260,28); ctx.fillStyle='#fff'; ctx.font='13px sans-serif'; ctx.fillText('👁️ FIRST-PERSON  •  V = third-person',16,28);
     if(night){ ctx.fillStyle='rgba(0,0,20,0.2)'; ctx.fillRect(0,0,W,H); }
+    this.drawThreatOverlay(ctx,W,H);
   }
   drawShip(x,y,angle,color,name,isPlayerShip=false){
     const ctx=this.ctx; ctx.save(); ctx.translate(x,y); ctx.rotate(angle);

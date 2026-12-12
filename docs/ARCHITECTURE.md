@@ -36,15 +36,16 @@ Campaign 1 *The Cursed Seas* (6 missions) fully playable end-to-end, plus Campai
 Naval combat (cannons/reload/hull/sinking), ship classes + upgrades, faction reputation (5 factions, affects shop prices & choices), dynamic weather/day-night, ambient merchant/pirate ships.
 
 ### Stage 5 — Expansion ✅ (data + playable)
-All 5 campaigns, 6 regions, 5 ship classes, all enemy types present. 
+All 5 campaigns, 6 regions, 5 ship classes, all enemy types present.
 
 ### Stage 6 — Polish (partial)
-Original synth audio, particles/floaters, minimap + world map, settings (quality/volume). 
+Original synth audio, particles/floaters, minimap + world map, settings (quality/volume), visual/audio incoming-threat warnings, and hit-direction indicators.
 
 ## Tested
 - `node --check` on all JS modules ✅
 - HTTP 200 for `index.html` ✅
 - All menu buttons wired (no dead buttons) ✅
+- Threat-system smoke tests: enemy cannon warning/impact, melee telegraph and single-hit behavior, hit-direction state, and overlay drawing ✅
 
 ## Honest limitations / unfinished
 - 2D top-down rendering (canvas) instead of UE5 3D — no skeletal animation, no physics engine; combat "animations" are arc/particle feedback.

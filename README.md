@@ -52,6 +52,7 @@ Press **`V`** (or the HUD *👁️ View* button, or Settings → Camera View) to
 - **Sword play:** 3-hit combos, parry/riposte, dodge i-frames, lock-on, finishers, enemy block/parry/stagger, 8 unlockable techniques, training dummy, 4 swords (dmg/speed/range)
 - **Sailing & naval:** 5 ship classes, sails + anchor, wind, cannons, enemy ship AI, hull damage, sinking, **boarding & capture**, crew hiring (sailor/gunner/lookout/medic), random sea encounters
 - **⚠️ Sea obstacles (29 hazards):** 🪨 Rocks (heavy speed-scaled damage + bounce), 🪸 Reefs (scrape + drag), 🏖️ Sandbars (ground you — reverse `S` to free), 🌀 Whirlpools (pull + spin + hull damage), 🛳️ Wrecks, 💣 Naval mines (one-shot explosion, saved). Compass/minimap warnings, Lookout crew sees further, enemy ships avoid hazards (or wreck on them!)
+- **⚔️ Incoming-fire & danger warnings:** enemies flash/telegraph before melee strikes; hostile ships warn and fire visible cannonballs with an inbound alert tone. Orange direction arrow points toward danger; after damage, a red **HIT FROM** arrow points back toward the attacker, with a brief danger banner/red edge vignette. Works in both first- and third-person views.
 - **Exploration:** ladders (climb for gold/XP), underwater wrecks (dive), relic vaults, bounty board (5 side missions at the tavern)
 - **Systems:** inventory/equipment/consumables, shop, quest journal, world map + minimap, ship upgrades, 5-faction reputation, treasure hunting (6 hidden spots), save/autosave (localStorage)
 - **Audio:** original synth ocean/sword/cannon/quest SFX + ambient music
