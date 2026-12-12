@@ -41,6 +41,7 @@ export class UI {
     document.getElementById('hud-journal').onclick=()=>this.showJournal();
     document.getElementById('hud-map').onclick=()=>this.showMap();
     document.getElementById('hud-ship').onclick=()=>this.showShipMenu();
+    document.getElementById('hud-view').onclick=()=>g.toggleView();
     document.getElementById('hud-skills').onclick=()=>this.showSkills();
     document.getElementById('hud-bounty').onclick=()=>this.showBounty();
     document.getElementById('hud-pause').onclick=()=>this.showPause();
@@ -54,6 +55,7 @@ export class UI {
     // settings
     document.getElementById('set-volume').oninput=e=>{ g.settings.volume=e.target.value/100; g.audio.setVolume(g.settings.volume); };
     document.getElementById('set-quality').onchange=e=>{ g.settings.quality=e.target.value; this.toast('Graphics: '+e.target.value); };
+    document.getElementById('set-view').onchange=e=>{ g.settings.view=e.target.value; g.view=e.target.value; this.toast('Camera: '+(e.target.value==='first'?'First-person':'Third-person')); };
     document.getElementById('set-music').onchange=e=>{ g.settings.music=e.target.checked; g.audio.musicOn=e.target.checked; };
     document.getElementById('set-sfx').onchange=e=>{ g.settings.sfx=e.target.checked; g.audio.enabled=e.target.checked; };
     document.getElementById('btn-settings-back').onclick=()=>{ this.hideAll(); if(g.state==='play') this.el.hud.style.display='block'; else this.el.menu.style.display='flex'; };
@@ -80,7 +82,8 @@ export class UI {
     // compass
     const focus=g.mode==='ship'?g.ship:g.player; const deg=Math.round(((g.ship.angle*180/Math.PI)+360)%360);
     const warn=g.mode==='ship'&&g.obstacleWarning?g.obstacleWarning():null;
-    this.el.compass.textContent=`🧭 ${deg}° ${g.mode==='ship'?'⛵ Sailing':'🚶 On foot'}  ${g.weather}  Relics ${g.quests.relics.length}/7${g.grounded?'  🏖️ GROUNDED — reverse (S)!':warn?`  ⚠️ ${OBSTACLE_TYPES[warn.o.type].name} ${Math.round(warn.d)}m`:''}`;
+    this.el.compass.textContent=`🧭 ${deg}° ${g.mode==='ship'?'⛵ Sailing':'🚶 On foot'}  ${g.view==='first'?'👁️ First-person':'👁️ Third-person'}  ${g.weather}  Relics ${g.quests.relics.length}/7${g.grounded?'  🏖️ GROUNDED — reverse (S)!':warn?`  ⚠️ ${OBSTACLE_TYPES[warn.o.type].name} ${Math.round(warn.d)}m`:''}`;
+    const vb=document.getElementById('hud-view'); if(vb) vb.textContent=g.view==='first'?'👁️ 1st Person':'👁️ 3rd Person';
     // minimap
     this.drawMinimap();
   }

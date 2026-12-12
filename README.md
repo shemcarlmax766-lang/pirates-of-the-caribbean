@@ -12,6 +12,12 @@ python3 -m http.server 8000
 ```
 Or use the Arena live preview.
 
+## 👁️ Camera — First-Person & Third-Person
+Press **`V`** (or the HUD *👁️ View* button, or Settings → Camera View) to switch anytime:
+- **Third-person (default):** chase cam behind your ship — you can **see the captain at the helm**, working the wheel and leaning into turns. On foot it's an over-shoulder follow cam.
+- **First-person:** you're **piloting from the captain's eyes** — deck, mast, billowing sail and your **hands on the wheel** (the wheel turns as you steer with `A/D`), with a cannon crosshair. Islands, hazards, enemy ships and the ⭐ objective are projected ahead by bearing/distance. On foot, first-person puts your **sword in hand** (it swings on attack).
+- Your choice is saved and restored on load.
+
 ## ⚔️ Sword Play
 - **J / Click** — light attack, 3-hit combo chain (Slash → Backhand → Finisher with knockback)
 - **K / Shift+Click** — heavy attack (more damage, dashes with *Lunge* skill)
@@ -26,6 +32,7 @@ Or use the Arena live preview.
 ## Controls
 | Key | Action |
 |---|---|
+| V | Toggle first-person ↔ third-person camera |
 | WASD | Move / Sail (steer + throttle) |
 | Shift | Sprint / Dive (in water) |
 | E | Talk / Dig / Climb ladder / Loot wreck / Board, capture & disembark ship |
