@@ -5,7 +5,7 @@ A cinematic pirate action-adventure — **playable in the browser** (HTML5 Canva
 > Original IP. No copyrighted film characters, ships, dialogue or music. All art is canvas-drawn, all audio is WebAudio-synthesised.
 
 ## ▶ Play
-**Standalone / outside the sandbox:** open `offline.html` directly in a modern browser. It bundles the game code and styles into one file, so it needs no server, sign-in, token, or internet connection.
+**Standalone / outside the sandbox:** open `offline.html` directly in a modern browser. It bundles the game code and styles into one file, so it needs no server, sign-in, token, or internet connection. If browser file-page storage is restricted, saves are kept for the current tab session and the game displays that limitation.
 
 **If your browser does not run the standalone file:** download and extract `legends-of-the-seven-seas-local.zip`, then double-click `start_game.bat` on Windows. On macOS/Linux, open a terminal in the extracted folder and run `python3 run_local.py`. The launcher opens the game on a loopback-only local address; keep its terminal window open while playing. No sandbox token, public hosting, or internet access is involved. Python 3 is required.
 

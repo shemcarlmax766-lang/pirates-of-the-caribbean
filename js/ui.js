@@ -53,7 +53,7 @@ export class UI {
     document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ this.hideAll(); this.el.hud.style.display='block'; });
     // pause
     document.getElementById('btn-resume').onclick=()=>{ this.hideAll(); this.el.hud.style.display='block'; };
-    document.getElementById('btn-save').onclick=()=>{ const ok=SaveManager.save(g.slot,g.serialize()); this.toast(ok?'💾 Saved to slot '+g.slot:'Save failed'); };
+    document.getElementById('btn-save').onclick=()=>{ const ok=SaveManager.save(g.slot,g.serialize()); this.toast(ok?(SaveManager.lastSavePersistent?'💾 Saved to slot '+g.slot:'💾 Saved for this browser session only (file-page storage is restricted).'):'Save failed'); };
     document.getElementById('btn-pause-settings').onclick=()=>{ this.hideAll(); this.el.settings.style.display='flex'; };
     document.getElementById('btn-quit-menu').onclick=()=>{ g.autosave(); this.hideAll(); this.el.menu.style.display='flex'; this.el.hud.style.display='none'; };
     // settings
