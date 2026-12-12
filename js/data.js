@@ -24,11 +24,27 @@ export const SHIP_CLASSES = [
   { id:'legendary', name:'Legendary Vessel — Seven Seas', speed:1.25, hull:300, turn:1.15, cannons:10, price:6000, desc:'Endgame ship of the ancient kings.' },
 ];
 
+// --- SWORD PLAY: techniques, combos & sword stats ---
+export const SWORD_TECHNIQUES = [
+  { id:'riposte', name:'Riposte', cost:50, icon:'🤺', desc:'After a successful parry, your next strike deals +100% damage.' },
+  { id:'whirlwind', name:'Whirlwind', cost:80, icon:'🌀', desc:'3rd combo hit hits ALL enemies in range (360° spin).' },
+  { id:'lunge', name:'Lunge', cost:60, icon:'🏃', desc:'Heavy attack (K) dashes forward, closing distance.' },
+  { id:'stagger', name:'Pommel Strike', cost:70, icon:'💥', desc:'Heavy attacks stagger enemies for 1.5s (they cannot attack).' },
+  { id:'execute', name:'Executioner', cost:100, icon:'⚰️', desc:'Finishing blow on enemies below 25% HP deals +150% and grants +50% XP.' },
+  { id:'duelist_parry', name:'Master Parry', cost:90, icon:'🛡️', desc:'Parry window doubled. Perfect parry also restores stamina.' },
+  { id:'shadow_strike', name:'Shadow Strike', cost:110, icon:'👤', desc:'Dodge (Space) followed by attack teleports behind the enemy for a backstab (+80%).' },
+  { id:'combo_master', name:'Combo Master', cost:75, icon:'🔥', desc:'Combo damage bonus doubled (+16% per hit instead of +8%).' },
+];
+export const COMBO_CHAIN = [ // 3-hit light chain: dmg mult, arc, knockback
+  { name:'Slash', mult:1.0, arc:1.6, knock:0 },
+  { name:'Backhand', mult:1.1, arc:1.6, knock:0 },
+  { name:'Finisher', mult:1.5, arc:2.2, knock:120 },
+];
 export const ITEMS = {
-  rusty_sword:{ id:'rusty_sword', name:'Rusty Cutlass', type:'sword', icon:'⚔️', dmg:8, price:0, desc:'A sailor\'s first blade.' },
-  captains_sword:{ id:'captains_sword', name:'Captain\'s Sabre', type:'sword', icon:'🗡️', dmg:16, price:600, desc:'Balanced, keen, honest steel.' },
-  tide_blade:{ id:'tide_blade', name:'Tide Blade', type:'sword', icon:'🌊', dmg:26, price:1500, desc:'Forged from a sunken temple.' },
-  relic_blade:{ id:'relic_blade', name:'Relic Blade of the Drowned King', type:'sword', icon:'👑', dmg:42, price:0, desc:'Legendary. Hum with ancient power.' },
+  rusty_sword:{ id:'rusty_sword', name:'Rusty Cutlass', type:'sword', icon:'⚔️', dmg:8, speed:1.0, range:70, price:0, desc:'A sailor\'s first blade. Slow but honest.' },
+  captains_sword:{ id:'captains_sword', name:'Captain\'s Sabre', type:'sword', icon:'🗡️', dmg:16, speed:1.15, range:75, price:600, desc:'Balanced, keen, honest steel. Faster swings.' },
+  tide_blade:{ id:'tide_blade', name:'Tide Blade', type:'sword', icon:'🌊', dmg:26, speed:1.05, range:85, price:1500, desc:'Forged from a sunken temple. Longer reach.' },
+  relic_blade:{ id:'relic_blade', name:'Relic Blade of the Drowned King', type:'sword', icon:'👑', dmg:42, speed:1.25, range:95, price:0, desc:'Legendary. Hum with ancient power. Fastest, longest.' },
   flintlock:{ id:'flintlock', name:'Flintlock Pistol', type:'pistol', icon:'🔫', dmg:20, price:500, desc:'One shot, one argument ended.' },
   rum:{ id:'rum', name:'Sea Rum', type:'consumable', icon:'🍾', heal:40, price:30, desc:'Restores 40 HP. Tastes of adventure.' },
   tonic:{ id:'tonic', name:'Navigator\'s Tonic', type:'consumable', icon:'🧪', heal:80, price:80, desc:'Restores 80 HP.' },
@@ -124,6 +140,42 @@ export const REGIONS = [
   { id:'abyss', name:'The Abyss', x:4200, y:700, w:1000, h:900, color:'#6c3483', desc:'Supernatural dimension. The World\'s End.' },
 ];
 
+// --- Expansion data (Stage 4/5): crew, bounties, vaults, ladders, wrecks, targets ---
+export const CREW_TYPES = [
+  { id:'sailor', name:'Sailor', wage:20, speed:0.05, reload:-0.1, desc:'Keeps sails trim. +5% speed.' },
+  { id:'gunner', name:'Gunner', wage:35, speed:0, reload:-0.3, desc:'Faster cannon reload (-30%).' },
+  { id:'lookout', name:'Lookout', wage:25, speed:0.03, reload:0, desc:'Spots treasure & enemies. +3% speed, reveals clues.' },
+  { id:'medic', name:'Ship Medic', wage:30, speed:0, reload:0, desc:'Slowly heals hull & crew morale.' },
+];
+export const BOUNTIES = [
+  { id:'b1', title:'Dock Rats', type:'kill', count:3, enemy:'pirate', reward:180, text:'Clear 3 pirates near Port Royal.' },
+  { id:'b2', title:'Navy Deserter', type:'kill', count:2, enemy:'soldier', reward:260, text:'Defeat 2 Royal Soldiers on the Iron Coast approach.' },
+  { id:'b3', title:'Restless Dead', type:'kill', count:3, enemy:'undead', reward:320, text:'Lay 3 Undead Sailors to rest in the Dead Waters.' },
+  { id:'b4', title:'Ghostly Toll', type:'naval', count:1, reward:400, text:'Sink 1 hostile ship at sea.' },
+  { id:'b5', title:'Wreck Diver', type:'treasure', count:1, reward:350, text:'Recover treasure from a sunken wreck (dive in open water).' },
+];
+export const VAULTS = { // collect-mission sites: press E to claim
+  '1-4':{ x:660, y:470, name:'Harbour Shrine', item:'cursed_coin' },
+  '2-6':{ x:1700, y:1400, name:'Temple Vault', item:'relic2' },
+  '5-3':{ x:4500, y:1000, name:'Throne of the Drowned King', item:'relic7' },
+};
+export const LADDERS = [
+  { x:500, y:420, name:'Harbour Watchtower', reward:60 },
+  { x:1600, y:380, name:'Emerald Lookout', reward:80 },
+  { x:3000, y:1400, name:'Iron Coast Rampart', reward:100 },
+];
+export const WRECKS = [ // underwater dive sites (swim + Shift to dive, E to loot)
+  { x:1200, y:600, name:'Sunken Sloop', reward:220 },
+  { x:2600, y:600, name:'Drowned Brigantine', reward:300 },
+  { x:4000, y:1100, name:'Abyssal Wreck', reward:450 },
+];
+export const MISSION_TARGETS = { // {x,y} per mission id for marker + completion zones
+  '1-1':{x:620,y:520},'1-2':{x:750,y:650},'1-3':{x:1650,y:450},'1-4':{x:660,y:470},'1-5':{x:3100,y:500},'1-6':{x:3100,y:500},
+  '2-1':{x:1800,y:600},'2-2':{x:1700,y:1400},'2-3':{x:1650,y:450},'2-4':{x:2200,y:900},'2-5':{x:1900,y:1500},'2-6':{x:1700,y:1400},
+  '3-1':{x:3100,y:400},'3-2':{x:3100,y:500},'3-3':{x:660,y:470},'3-4':{x:3100,y:500},'3-5':{x:3100,y:600},'3-6':{x:4500,y:1000},
+  '4-1':{x:700,y:560},'4-2':{x:3100,y:1400},'4-3':{x:3100,y:1400},'4-4':{x:3100,y:1400},'4-5':{x:3100,y:1400},'4-6':{x:3100,y:1400},
+  '5-1':{x:4600,y:900},'5-2':{x:4500,y:1000},'5-3':{x:4500,y:1000},'5-4':{x:4500,y:1000},'5-5':{x:4500,y:1000},'5-6':{x:4500,y:1000},
+};
 export const ENEMY_TYPES = {
   pirate:{ name:'Dock Pirate', hp:40, dmg:8, speed:1.0, gold:15, color:'#c0392b' },
   soldier:{ name:'Royal Soldier', hp:60, dmg:12, speed:1.05, gold:25, color:'#2471a3' },

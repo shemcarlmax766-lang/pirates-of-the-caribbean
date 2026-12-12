@@ -1,5 +1,5 @@
 // UI Manager — all menus functional, no dead buttons
-import { CAMPAIGNS, ALL_MISSIONS, ITEMS, SHIP_CLASSES, FACTIONS, COMBAT_STYLES, REGIONS } from './data.js';
+import { CAMPAIGNS, ALL_MISSIONS, ITEMS, SHIP_CLASSES, FACTIONS, COMBAT_STYLES, REGIONS, SWORD_TECHNIQUES, CREW_TYPES, BOUNTIES } from './data.js';
 import { SaveManager } from './save.js';
 
 export class UI {
@@ -10,6 +10,7 @@ export class UI {
       inventory:document.getElementById('inventory'), journal:document.getElementById('journal'), map:document.getElementById('world-map'),
       shipMenu:document.getElementById('ship-menu'), settings:document.getElementById('settings'), pause:document.getElementById('pause'),
       dialogue:document.getElementById('dialogue'), shop:document.getElementById('shop'), death:document.getElementById('death'), victory:document.getElementById('victory'),
+      skills:document.getElementById('skills'), bounty:document.getElementById('bounty'), exitScr:document.getElementById('exit-screen'),
       toast:document.getElementById('toast'), objective:document.getElementById('objective'), compass:document.getElementById('compass'),
     };
     this.bind();
@@ -21,7 +22,8 @@ export class UI {
     document.getElementById('btn-new').onclick=()=>{ this.hideAll(); this.el.create.style.display='flex'; };
     document.getElementById('btn-load').onclick=()=>this.showLoad();
     document.getElementById('btn-settings').onclick=()=>{ this.hideAll(); this.el.settings.style.display='flex'; };
-    document.getElementById('btn-exit').onclick=()=>{ this.el.menu.querySelector('.menu-box').innerHTML='<h2>🏴‍☠️ Legends of the Seven Seas</h2><p>Thanks for sailing with us, Captain.</p><p>The sea will wait for your return.</p><button onclick="location.reload()">Return to Menu</button>'; };
+    document.getElementById('btn-exit').onclick=()=>{ this.hideAll(); this.el.exitScr.style.display='flex'; };
+    document.getElementById('btn-exit-back').onclick=()=>{ this.hideAll(); this.el.menu.style.display='flex'; };
     // create
     document.querySelectorAll('.style-card').forEach(c=>c.onclick=()=>{ document.querySelectorAll('.style-card').forEach(x=>x.classList.remove('sel')); c.classList.add('sel'); });
     document.getElementById('btn-start').onclick=()=>{
@@ -39,6 +41,8 @@ export class UI {
     document.getElementById('hud-journal').onclick=()=>this.showJournal();
     document.getElementById('hud-map').onclick=()=>this.showMap();
     document.getElementById('hud-ship').onclick=()=>this.showShipMenu();
+    document.getElementById('hud-skills').onclick=()=>this.showSkills();
+    document.getElementById('hud-bounty').onclick=()=>this.showBounty();
     document.getElementById('hud-pause').onclick=()=>this.showPause();
     // close buttons
     document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ this.hideAll(); this.el.hud.style.display='block'; });
@@ -68,7 +72,8 @@ export class UI {
     document.getElementById('st-bar').style.width=Math.max(0,g.player.stamina/g.player.maxStamina*100)+'%';
     document.getElementById('gold-text').textContent='🪙 '+g.player.gold;
     document.getElementById('level-text').textContent='Lv '+g.player.level+' '+g.player.name;
-    document.getElementById('weapon-text').textContent='⚔️ '+(ITEMS[g.equipped.sword]?.name||'Fists')+(g.equipped.pistol?' + 🔫':'');
+    const sw=ITEMS[g.equipped.sword];
+    document.getElementById('weapon-text').textContent=`⚔️ ${sw?.name||'Fists'} (DMG ${sw?.dmg||0} SPD ${sw?.speed||1} RNG ${sw?.range||70})${g.equipped.pistol?' + 🔫':''}  Combo x${g.player.combo||0}${g.player.riposteReady?' 🤺 RIPOSTE':''}`;
     document.getElementById('hull-text').textContent='🚢 Hull '+Math.round(g.ship.hull)+'/'+g.ship.maxHull+'  ⛵ Sail '+Math.round(g.ship.sail*100)+'%';
     const m=ALL_MISSIONS[g.quests.currentIndex];
     this.el.objective.textContent=m?`⭐ ${m.campaign} — ${m.title}: ${m.text}`:'Free roam — all campaigns complete!';
@@ -86,7 +91,7 @@ export class UI {
     ctx.fillStyle='#fff'; ctx.fillRect(g.ship.x/5200*160-2,g.ship.y/2200*110-2,4,4);
   }
   showDialogue(lines, onEnd){
-    const box=this.el.dialogue; box.style.display='flex'; let i=0;
+    const box=this.el.dialogue; box.style.display='flex'; let i=0; document.getElementById('dlg-options').innerHTML='';
     const render=()=>{ const l=lines[i]; document.getElementById('dlg-who').textContent=l.who; document.getElementById('dlg-text').textContent=l.text; document.getElementById('dlg-next').textContent=i<lines.length-1?'Continue ▶':'Close ✕'; };
     render();
     document.getElementById('dlg-next').onclick=()=>{ i++; if(i>=lines.length){ box.style.display='none'; onEnd&&onEnd(); } else render(); };
@@ -140,9 +145,13 @@ export class UI {
     });
     // upgrades
     const up=document.getElementById('ship-upgrades'); up.innerHTML='';
-    [['Hull Plating (+30 hull)',300,()=>{g.ship.maxHull+=30;g.ship.hull+=30;}],['Reinforced Sails (+speed)',250,()=>{g.ship.sail=1;}],['Heavy Cannons (+dmg)',400,()=>{g.player.gold+=0; g.ship.hull+=10; this.toast('Cannons upgraded!');}],['Repair Hull (full)',100,()=>{g.ship.hull=g.ship.maxHull;}]].forEach(([name,price,fn])=>{
+    [['Hull Plating (+30 hull)',300,()=>{g.ship.maxHull+=30;g.ship.hull+=30;}],['Reinforced Sails (+speed)',250,()=>{g.ship.sail=1;}],['Heavy Cannons (+25% dmg)',400,()=>{g.cannonPower*=1.25;}],['Repair Hull (full)',100,()=>{g.ship.hull=g.ship.maxHull;}]].forEach(([name,price,fn])=>{
       const b=document.createElement('button'); b.textContent=`${name} — ${price}g`; b.onclick=()=>{ if(g.player.gold>=price){ g.player.gold-=price; fn(); this.toast('✅ '+name); this.showShipMenu(); this.updateHUD(); } else this.toast('Not enough gold'); }; up.appendChild(b);
     });
+    // crew hiring
+    const crewBox=document.getElementById('crew-list'); crewBox.innerHTML=`<div>Current crew: ${g.crew.length?g.crew.map(c=>CREW_TYPES.find(x=>x.id===c)?.name).join(', '):'None — hire below!'}</div>`;
+    CREW_TYPES.forEach(c=>{ const d=document.createElement('div'); d.className='inv-item'; d.innerHTML=`👥 <b>${c.name}</b> — ${c.wage}g wage<br><small>${c.desc}</small>`;
+      const b=document.createElement('button'); b.textContent='Hire'; b.onclick=()=>{ if(g.player.gold>=c.wage){ g.player.gold-=c.wage; g.crew.push(c.id); this.toast(`👥 Hired ${c.name}!`); this.showShipMenu(); this.updateHUD(); } else this.toast('Not enough gold'); }; d.appendChild(b); crewBox.appendChild(d); });
     // factions
     document.getElementById('faction-list').innerHTML=FACTIONS.map(f=>`<div>${f.name}: <b>${g.reputation[f.id]||0}</b> <small>${f.desc}</small></div>`).join('');
   }
@@ -160,6 +169,27 @@ export class UI {
     box.querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>{ const s=SaveManager.load(+b.dataset.load); if(s){ this.game.deserialize(s); this.hideAll(); this.game.state='play'; this.el.hud.style.display='block'; this.toast('⚓ Loaded slot '+b.dataset.load); } });
     box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ SaveManager.delete(+b.dataset.del); this.showLoad(); });
     document.getElementById('load-back').onclick=()=>box.style.display='none';
+  }
+  showSkills(){
+    const g=this.game; const box=this.el.skills; box.style.display='flex';
+    document.getElementById('skills-info').innerHTML=`<b>${g.player.name}</b> — ${COMBAT_STYLES[g.player.style].name} · Level ${g.player.level} · XP ${g.player.xp} · Sword: ${ITEMS[g.equipped.sword]?.name}<br><small>Sword play: J/Click = light combo (3-hit chain), K/Shift+Click = heavy, L = parry (time it when enemy flashes red!), Space = dodge, Tab = lock-on. Practice on the training dummy at the harbour docks.</small>`;
+    const list=document.getElementById('skills-list'); list.innerHTML='';
+    SWORD_TECHNIQUES.forEach(t=>{ const owned=g.swordSkills.includes(t.id); const d=document.createElement('div'); d.className='inv-item';
+      d.innerHTML=`${t.icon} <b>${t.name}</b> — ${t.cost} XP<br><small>${t.desc}</small>`;
+      const b=document.createElement('button'); b.textContent=owned?'Learned ✓':`Learn (${t.cost} XP)`;
+      b.onclick=()=>{ if(owned) return; if(g.player.xp>=t.cost){ g.player.xp-=t.cost; g.swordSkills.push(t.id); this.toast(`⚔️ Learned ${t.name}!`); g.audio.quest(); this.showSkills(); } else this.toast('Not enough XP — defeat enemies & train on the dummy!'); };
+      d.appendChild(b); list.appendChild(d);
+    });
+  }
+  showBounty(){
+    const g=this.game; const box=this.el.bounty; box.style.display='flex';
+    const list=document.getElementById('bounty-list'); list.innerHTML='';
+    if(g.bounty){ list.innerHTML=`<div class="inv-item">📜 Active: <b>${g.bounty.title}</b> — ${g.bounty.text} Progress: ${g.bounty.progress||0}/${g.bounty.count} · Reward ${g.bounty.reward}g</div>`; }
+    BOUNTIES.forEach(b=>{ const d=document.createElement('div'); d.className='inv-item'; d.innerHTML=`📜 <b>${b.title}</b> — ${b.reward}g<br><small>${b.text}</small>`;
+      const btn=document.createElement('button'); btn.textContent=g.bounty?'Bounty active':'Accept';
+      btn.onclick=()=>{ if(g.bounty){ this.toast('Finish your current bounty first!'); return; } g.bounty={...b,progress:0}; this.toast(`📜 Bounty accepted: ${b.title}`); this.showBounty(); };
+      d.appendChild(btn); list.appendChild(d);
+    });
   }
   showPause(){ this.hideAll(); this.el.pause.style.display='flex'; }
   showDeath(){ this.hideAll(); this.el.death.style.display='flex'; }

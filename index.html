@@ -17,7 +17,7 @@
     <button id="btn-settings">⚙️ Settings</button>
     <button id="btn-exit">🚪 Exit Game</button>
     <div id="load-box" style="display:none"></div>
-    <p class="controls-hint">WASD Move/Sail • Shift Sprint • E Interact/Board • J Light • K Heavy • L Block • Space Dodge • U Pistol • Tab Lock-on • Q Sails • F Cannons • R Reload • M Map • Esc Pause</p>
+    <p class="controls-hint">⚔️ SWORD PLAY: J/Click light combo (3-hit) • K/Shift+Click heavy • L parry (enemy flashes red!) • Space dodge • Tab lock-on • U pistol<br>WASD Move/Sail • Shift Sprint/Dive • E Talk/Dig/Board • Q Sails • C Anchor • F Cannons • R Reload • M Map • Esc Pause</p>
   </div>
 </div>
 
@@ -46,7 +46,7 @@
   </div>
   <div id="objective"></div>
   <div id="hud-buttons">
-    <button id="hud-inventory">🎒 Inventory</button><button id="hud-journal">📜 Journal</button><button id="hud-map">🗺️ Map</button><button id="hud-ship">⛵ Ship</button><button id="hud-pause">⏸️ Pause</button>
+    <button id="hud-inventory">🎒 Inventory</button><button id="hud-journal">📜 Journal</button><button id="hud-map">🗺️ Map</button><button id="hud-ship">⛵ Ship</button><button id="hud-skills">⚔️ Sword Skills</button><button id="hud-bounty">📜 Bounties</button><button id="hud-pause">⏸️ Pause</button>
   </div>
   <div id="toast"></div>
 </div>
@@ -64,7 +64,16 @@
 <div id="world-map" class="screen" style="display:none"><div class="menu-box wide"><h2>🗺️ World Map — Six Regions</h2><canvas id="bigmap" width="800" height="400"></canvas><p id="map-legend"></p><button data-close>Close ✕</button></div></div>
 
 <!-- SHIP -->
-<div id="ship-menu" class="screen" style="display:none"><div class="menu-box wide"><h2>⛵ Ship — Classes, Upgrades & Factions</h2><div id="ship-list"></div><h3>Upgrades</h3><div id="ship-upgrades"></div><h3>Faction Reputation</h3><div id="faction-list"></div><button data-close>Close ✕</button></div></div>
+<div id="ship-menu" class="screen" style="display:none"><div class="menu-box wide"><h2>⛵ Ship — Classes, Upgrades, Crew & Factions</h2><div id="ship-list"></div><h3>Upgrades</h3><div id="ship-upgrades"></div><h3>Crew</h3><div id="crew-list"></div><h3>Faction Reputation</h3><div id="faction-list"></div><button data-close>Close ✕</button></div></div>
+
+<!-- SWORD SKILLS -->
+<div id="skills" class="screen" style="display:none"><div class="menu-box wide"><h2>⚔️ Sword Play — Techniques</h2><div id="skills-info"></div><div id="skills-list"></div><p><small>Controls: <b>J / Click</b> light combo (3-hit chain) · <b>K / Shift+Click</b> heavy · <b>L</b> parry (when enemy flashes red) · <b>Space</b> dodge · <b>Tab</b> lock-on · <b>U</b> pistol. Enemies block, parry & stagger — watch for 💫.</small></p><button data-close>Close ✕</button></div></div>
+
+<!-- BOUNTY BOARD -->
+<div id="bounty" class="screen" style="display:none"><div class="menu-box wide"><h2>📜 Bounty Board — Side Missions</h2><div id="bounty-list"></div><button data-close>Close ✕</button></div></div>
+
+<!-- EXIT -->
+<div id="exit-screen" class="screen" style="display:none"><div class="menu-box"><h2>🏴‍☠️ Legends of the Seven Seas</h2><p>Thanks for sailing with us, Captain.</p><p>The sea will wait for your return.</p><button id="btn-exit-back">← Return to Menu</button></div></div>
 
 <!-- SHOP -->
 <div id="shop" class="screen" style="display:none"><div class="menu-box wide"><h2>🛒 Guild Merchant</h2><div id="shop-list"></div><button data-close>Close ✕</button></div></div>

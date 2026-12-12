@@ -12,17 +12,28 @@ python3 -m http.server 8000
 ```
 Or use the Arena live preview.
 
+## ⚔️ Sword Play
+- **J / Click** — light attack, 3-hit combo chain (Slash → Backhand → Finisher with knockback)
+- **K / Shift+Click** — heavy attack (more damage, dashes with *Lunge* skill)
+- **L** — **parry**: time it when an enemy flashes red (telegraph) to stagger them and ready a **Riposte** (+100% next hit)
+- **Space** — dodge roll (i-frames); with *Shadow Strike*, dodge→attack backstabs
+- **Tab** — lock-on (attacks auto-face, gold ring); **U** — flintlock pistol
+- Enemies **block** (guards often), **parry** your 3rd combo hit, and **stagger** (💫) — finish them with *Executioner* below 25% HP
+- **8 unlockable techniques** (HUD → Sword Skills, spend XP): Riposte, Whirlwind, Lunge, Pommel Strike, Executioner, Master Parry, Shadow Strike, Combo Master
+- **Training dummy** at the harbour docks (540,680) — practice combos/parries for XP
+- 4 swords with distinct damage/speed/range (Rusty Cutlass → Relic Blade)
+
 ## Controls
 | Key | Action |
 |---|---|
 | WASD | Move / Sail (steer + throttle) |
-| Shift | Sprint |
-| E | Talk / Dig treasure / Board & disembark ship |
-| J / K / L | Light / Heavy attack / Block |
+| Shift | Sprint / Dive (in water) |
+| E | Talk / Dig / Climb ladder / Loot wreck / Board, capture & disembark ship |
+| J / K / L | Light combo / Heavy / Parry |
 | Space | Dodge roll |
 | U | Flintlock pistol |
 | Tab | Lock-on nearest enemy |
-| Q | Raise/lower sails (0/50/100%) |
+| Q / C | Raise/lower sails / Anchor |
 | F / R | Fire cannons / Reload |
 | M | World map |
 | Esc | Pause |
@@ -31,8 +42,9 @@ Or use the Arena live preview.
 - **Main menu:** Continue, New Game (name + 4 combat styles), Load (3 slots), Settings (volume/quality/music/SFX), Exit
 - **5 campaigns × 6 missions = 30 missions** (The Cursed Seas → The World's End), unlocking sequentially, with dialogue, choices, relics 1–7
 - **6 regions:** Royal Harbour, Emerald Isles, Forgotten Coast, Dead Waters, Iron Coast, Abyss — discovery, day/night, weather (clear/wind/storm/fog), wind
-- **On-foot combat:** light/heavy/block/dodge/lock-on/combos, 9 enemy types incl. 4 bosses, XP/levels
-- **Sailing & naval:** 5 ship classes, sails/anchor logic, wind, cannons, enemy ship AI, hull damage, sinking
+- **Sword play:** 3-hit combos, parry/riposte, dodge i-frames, lock-on, finishers, enemy block/parry/stagger, 8 unlockable techniques, training dummy, 4 swords (dmg/speed/range)
+- **Sailing & naval:** 5 ship classes, sails + anchor, wind, cannons, enemy ship AI, hull damage, sinking, **boarding & capture**, crew hiring (sailor/gunner/lookout/medic), random sea encounters
+- **Exploration:** ladders (climb for gold/XP), underwater wrecks (dive), relic vaults, bounty board (5 side missions at the tavern)
 - **Systems:** inventory/equipment/consumables, shop, quest journal, world map + minimap, ship upgrades, 5-faction reputation, treasure hunting (6 hidden spots), save/autosave (localStorage)
 - **Audio:** original synth ocean/sword/cannon/quest SFX + ambient music
 

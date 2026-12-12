@@ -1,6 +1,6 @@
 // LEGENDS OF THE SEVEN SEAS — Core Game Engine (modular systems in one runtime)
 // Systems: Player, Combat, Ship/Sailing, Naval, Quests, NPC, World, Weather, Day/Night
-import { CAMPAIGNS, ALL_MISSIONS, ITEMS, SHIP_CLASSES, FACTIONS, COMBAT_STYLES, NPC_DEFS, REGIONS, ENEMY_TYPES } from './data.js';
+import { CAMPAIGNS, ALL_MISSIONS, ITEMS, SHIP_CLASSES, FACTIONS, COMBAT_STYLES, NPC_DEFS, REGIONS, ENEMY_TYPES, CREW_TYPES, BOUNTIES, VAULTS, LADDERS, WRECKS, MISSION_TARGETS, SWORD_TECHNIQUES, COMBO_CHAIN } from './data.js';
 import { AudioManager } from './audio.js';
 import { SaveManager } from './save.js';
 
@@ -22,7 +22,8 @@ export class Game {
     this.loop=this.loop.bind(this); requestAnimationFrame(this.loop);
   }
   newGameState(){
-    this.player={ name:'Wanderer', style:'duelist', x:620, y:620, vx:0, vy:0, hp:100, maxHp:100, stamina:100, maxStamina:100, gold:100, level:1, xp:0, angle:0, blocking:false, dodging:0, attackCd:0, combo:0, comboTimer:0, lockOn:null, facing:1, onShip:false, swimming:false, dead:false };
+    this.player={ name:'Wanderer', style:'duelist', x:620, y:620, vx:0, vy:0, hp:100, maxHp:100, stamina:100, maxStamina:100, gold:100, level:1, xp:0, angle:0, blocking:false, dodging:0, attackCd:0, combo:0, comboTimer:0, comboStep:0, lockOn:null, facing:1, onShip:false, swimming:false, dead:false, parryUntil:0, riposteReady:false, shadowReady:false, swordTrail:0, swingAnim:0 };
+    this.swordSkills=[]; this.crew=[]; this.bounty=null; this.missionNavalKills=0; this.missionKills=0; this.anchored=false; this.cannonPower=1; this.boarding=null; this.dummy={x:540,y:680,hp:9999,respawn:0}; this.laddersUsed=[]; this.wrecksLooted=[]; this.vaultsClaimed=[]; this.encounterTimer=45;
     this.inventory=['rusty_sword','rum']; this.equipped={ sword:'rusty_sword', pistol:null, clothing:null };
     this.shipsOwned=['sloop']; this.currentShip='sloop';
     this.ship={ x:900, y:700, angle:0, speed:0, sail:0, hull:60, maxHull:60, cannonCd:0, reload:0, anchored:false };
@@ -81,30 +82,53 @@ export class Game {
     if(k===' '){ this.dodge(); }
     if(k==='j') this.attack('light');
     if(k==='k') this.attack('heavy');
-    if(k==='l'){ this.player.blocking=true; setTimeout(()=>this.player.blocking=false,400); }
+    if(k==='l') this.parry();
+    if(k==='c' && this.mode==='ship') this.toggleAnchor();
     if(k==='u') this.usePistol();
     if(k==='m') this.ui.showMap();
     if(k==='escape') this.ui.showPause();
   }
   onClick(e){
     if(this.state!=='play') return;
-    if(this.mode==='foot') this.attack('light');
+    if(this.mode==='foot'){ // aim sword toward mouse (world coords)
+      const wx=this.mouse.x - this.canvas.width/2 + this.cam.x, wy=this.mouse.y - this.canvas.height/2 + this.cam.y;
+      this.player.angle=Math.atan2(wy-this.player.y, wx-this.player.x);
+      this.attack(e.shiftKey?'heavy':'light');
+    }
     else this.fireCannons();
   }
+  hasSkill(id){ return this.swordSkills.includes(id); }
+  parry(){
+    if(this.mode!=='foot') return;
+    const windowMs = this.hasSkill('duelist_parry')?0.5:0.25;
+    this.player.parryUntil=this.time+windowMs; this.player.blocking=true;
+    setTimeout(()=>{ if(this.time>this.player.parryUntil) this.player.blocking=false; }, windowMs*1000+50);
+    this.audio.sword();
+  }
+  toggleAnchor(){ this.anchored=!this.anchored; this.ship.anchored=this.anchored; this.ui.toast(this.anchored?'⚓ Anchor dropped — ship holds position':'⚓ Anchor raised'); }
   get style(){ return COMBAT_STYLES[this.player.style]; }
   get swordDmg(){ const it=ITEMS[this.equipped.sword]; return it?it.dmg:8; }
   interact(){
     if(this.mode==='foot'){
-      // NPC?
       for(const n of this.npcs){ if(Math.hypot(n.x-this.player.x,n.y-this.player.y)<60){ this.talkTo(n); return; } }
-      // Treasure?
       for(const t of this.treasures){ if(!t.found && Math.hypot(t.x-this.player.x,t.y-this.player.y)<50){ this.digTreasure(t); return; } }
-      // Board ship?
-      if(Math.hypot(this.ship.x-this.player.x,this.ship.y-this.player.y)<90){ this.mode='ship'; this.player.onShip=true; this.ui.toast('⛵ Aboard the '+this.shipName()+' — WASD sail, Q sails, F cannons, E disembark'); this.audio.splash(); return; }
-      // Shop at merchant?
+      // relic vault (collect missions)
+      const m=ALL_MISSIONS[this.quests.currentIndex];
+      if(m&&m.type==='collect'&&VAULTS[m.id]){ const v=VAULTS[m.id]; if(Math.hypot(v.x-this.player.x,v.y-this.player.y)<60){ if(!this.vaultsClaimed.includes(m.id)){ this.vaultsClaimed.push(m.id); if(!this.inventory.includes(v.item)) this.inventory.push(v.item); this.ui.toast(`🔮 Claimed ${ITEMS[v.item].name} from ${v.name}!`); this.audio.quest(); this.completeMission(); } return; } }
+      // ladders: climb for lookout bonus
+      for(const l of LADDERS){ if(!this.laddersUsed.includes(l.name) && Math.hypot(l.x-this.player.x,l.y-this.player.y)<50){ this.laddersUsed.push(l.name); this.player.gold+=l.reward; this.player.xp+=30; this.ui.toast(`🧗 Climbed ${l.name}! +${l.reward} gold, +30 XP. The sea looks different from up here.`); this.audio.coin(); return; } }
+      // wrecks: dive loot (must be swimming)
+      for(const w of WRECKS){ if(!this.wrecksLooted.includes(w.name) && Math.hypot(w.x-this.player.x,w.y-this.player.y)<60){ this.wrecksLooted.push(w.name); this.player.gold+=w.reward; this.quests.treasuresFound++; this.ui.toast(`🤿 Wreck looted: ${w.name} +${w.reward} gold!`); this.audio.coin(); if(this.bounty&&this.bounty.type==='treasure') this.completeBounty(); return; } }
+      // training dummy hint
+      if(Math.hypot(this.dummy.x-this.player.x,this.dummy.y-this.player.y)<60){ this.ui.toast('🎯 Training dummy — attack it (J / Click) to practice combos, parries & finishers. Earn XP!'); return; }
+      if(Math.hypot(this.ship.x-this.player.x,this.ship.y-this.player.y)<90){ this.mode='ship'; this.player.onShip=true; this.ui.toast('⛵ Aboard the '+this.shipName()+' — WASD sail, Q sails, C anchor, F cannons, E board/disembark'); this.audio.splash(); return; }
     } else {
-      // disembark near island/harbour
-      this.mode='foot'; this.player.onShip=false; this.player.x=this.ship.x+40; this.player.y=this.ship.y+40; this.ui.toast('⚓ Ashore. Explore, fight, talk (E), dig treasure (E).');
+      // boarding: weakened hostile ship nearby?
+      for(const s of this.ships){ if(s.hostile&&!s.dead&&s.hull<s.maxHull*0.4&&Math.hypot(s.x-this.ship.x,s.y-this.ship.y)<120){ this.boardShip(s); return; } }
+      // disembark: only safe near land, else swim warning
+      const nx=this.ship.x+40, ny=this.ship.y+40;
+      this.mode='foot'; this.player.onShip=false; this.player.x=nx; this.player.y=ny;
+      this.ui.toast(this.isLand(nx,ny)?'⚓ Ashore. Explore, fight, talk (E), dig treasure (E).':'🌊 You leap into the sea — swim (stamina drains, not HP). Hold Shift to dive for wrecks!');
     }
   }
   shipName(){ const s=SHIP_CLASSES.find(s=>s.id===this.currentShip); return s?s.name:'Sloop'; }
@@ -116,7 +140,7 @@ export class Game {
     this.ui.showDialogue(lines, ()=>{
       if(m && m.type==='talk') this.completeMission();
       if(n.id==='merchant') this.ui.showShop();
-      if(n.id==='tavern'){ this.player.hp=Math.min(this.player.maxHp,this.player.hp+30); this.ui.toast('🍾 Tavern: +30 HP. Rumours: treasure lies east...'); }
+      if(n.id==='tavern'){ this.player.hp=Math.min(this.player.maxHp,this.player.hp+30); this.ui.toast('🍾 Tavern: +30 HP. Check the Bounty Board (HUD) for side work!'); this.ui.showBounty(); }
     });
   }
   digTreasure(t){
@@ -132,24 +156,62 @@ export class Game {
   }
   attack(kind){
     if(this.mode!=='foot'||this.player.attackCd>0) return;
-    const st=this.style; const cost=kind==='heavy'?25:12;
-    if(this.player.stamina<cost) return;
-    this.player.stamina-=cost; this.player.attackCd=kind==='heavy'?0.55:0.32;
-    this.player.combo = this.player.comboTimer>0 ? this.player.combo+1 : 1; this.player.comboTimer=1.2;
-    this.audio.sword();
-    const range=70, arc=1.6;
-    let dmg=this.swordDmg * (kind==='heavy'?1.6*st.heavy:1.0*st.light) * (1+ (this.player.combo-1)*0.08);
+    const st=this.style, sword=ITEMS[this.equipped.sword]||ITEMS.rusty_sword;
+    const cost=kind==='heavy'?25:12;
+    if(this.player.stamina<cost){ this.ui.toast('😮‍💨 Exhausted — stamina low!'); return; }
+    this.player.stamina-=cost;
+    this.player.attackCd=(kind==='heavy'?0.55:0.32)/(sword.speed||1);
+    this.player.swingAnim=0.25; this.player.swordTrail=0.2;
+    // combo chain (light): 1-2-3, 3rd is finisher
+    if(kind==='light'){ this.player.combo = this.player.comboTimer>0 ? this.player.combo+1 : 1; this.player.comboTimer=1.4; }
+    else { this.player.comboStep=0; this.player.comboTimer=1.4; }
+    const stepIndex=this.player.comboStep;
+    const step=COMBO_CHAIN[stepIndex]||COMBO_CHAIN[0];
+    if(kind==='light') this.player.comboStep=(this.player.comboStep+1)%3; // next hit advances chain
+    const comboBonus = this.hasSkill('combo_master')?0.16:0.08;
+    let dmg=this.swordDmg * (kind==='heavy'?1.6*st.heavy:step.mult*st.light) * (1+(this.player.combo-1)*comboBonus);
     if(this.player.style==='shadow') dmg*=1.05;
-    // find nearest enemy in range/arc or lock-on
-    let target=this.player.lockOn && !this.player.lockOn.dead ? this.player.lockOn : this.enemies.filter(e=>!e.dead && Math.hypot(e.x-this.player.x,e.y-this.player.y)<range).sort((a,b)=>Math.hypot(a.x-this.player.x,a.y-this.player.y)-Math.hypot(b.x-this.player.x,b.y-this.player.y))[0];
-    if(target){
+    // riposte after parry
+    if(this.player.riposteReady){ dmg*=2; this.player.riposteReady=false; this.floaters.push({x:this.player.x,y:this.player.y-50,text:'🤺 RIPOSTE!',life:1.2}); }
+    // shadow strike: dodge then attack = backstab teleport
+    if(this.player.shadowReady){ this.player.shadowReady=false; dmg*=1.8; this.floaters.push({x:this.player.x,y:this.player.y-50,text:'👤 SHADOW STRIKE!',life:1.2}); }
+    this.audio.sword();
+    const range=sword.range||70;
+    // lunge: heavy dashes forward
+    if(kind==='heavy' && this.hasSkill('lunge')){ this.player.x+=Math.cos(this.player.angle)*60; this.player.y+=Math.sin(this.player.angle)*60; }
+    // whirlwind: 3rd hit hits all around
+    const whirl = kind==='light' && stepIndex===2 && this.hasSkill('whirlwind');
+    let targets=[];
+    if(whirl) targets=this.enemies.filter(e=>!e.dead && Math.hypot(e.x-this.player.x,e.y-this.player.y)<range+20);
+    else {
+      let t=this.player.lockOn && !this.player.lockOn.dead ? this.player.lockOn : this.enemies.filter(e=>!e.dead && Math.hypot(e.x-this.player.x,e.y-this.player.y)<range).sort((a,b)=>Math.hypot(a.x-this.player.x,a.y-this.player.y)-Math.hypot(b.x-this.player.x,b.y-this.player.y))[0];
+      if(t) targets=[t];
+    }
+    // training dummy counts as target
+    if(!targets.length && Math.hypot(this.dummy.x-this.player.x,this.dummy.y-this.player.y)<range){ this.dummy.hp-=dmg; this.player.xp+=5; this.floaters.push({x:this.dummy.x,y:this.dummy.y-30,text:Math.round(dmg)+' dmg (training)',life:1}); this.audio.hit(); if(this.dummy.hp<=0){ this.dummy.hp=9999; this.player.gold+=10; this.ui.toast('🎯 Dummy destroyed! +10 gold, +XP. It respawns.'); } }
+    for(const target of targets){
       this.player.angle=Math.atan2(target.y-this.player.y,target.x-this.player.x);
-      target.hp-=dmg; target.hitFlash=0.2; this.audio.hit(); this.shake=3;
-      this.floaters.push({x:target.x,y:target.y-30,text:Math.round(dmg)+' dmg',life:1});
-      if(this.player.style==='shadow'){ this.player.hp=Math.min(this.player.maxHp,this.player.hp+dmg*0.15); }
+      // executioner: low HP finisher
+      let finalDmg=dmg, executed=false;
+      if(this.hasSkill('execute') && target.hp>0 && target.hp/target.maxHp<0.25){ finalDmg=dmg*2.5; executed=true; }
+      // enemy block: 20% chance (guards 35%), reduces dmg 60%
+      const blockChance = target.type==='guard'?0.35:0.18;
+      if(Math.random()<blockChance && !executed){ finalDmg*=0.4; this.floaters.push({x:target.x,y:target.y-45,text:'🛡️ Blocked!',life:0.8}); this.audio.hit(); }
+      // enemy parry on 3rd combo hit (10%)
+      if(stepIndex===2 && Math.random()<0.10){ this.floaters.push({x:target.x,y:target.y-45,text:'⚔️ Parried!',life:0.8}); this.player.stamina=Math.max(0,this.player.stamina-10); continue; }
+      target.hp-=finalDmg; target.hitFlash=0.25; this.audio.hit(); this.shake=executed?6:3;
+      this.floaters.push({x:target.x,y:target.y-30,text:(executed?'⚰️ ':'')+Math.round(finalDmg)+' dmg',life:1});
+      // knockback on finisher
+      if(step.knock){ target.x+=Math.cos(this.player.angle)*step.knock*0.3; target.y+=Math.sin(this.player.angle)*step.knock*0.3; }
+      // stagger on heavy with skill
+      if(kind==='heavy' && this.hasSkill('stagger')){ target.staggered=1.5; this.floaters.push({x:target.x,y:target.y-55,text:'💥 Staggered!',life:1}); }
+      if(this.player.style==='shadow') this.player.hp=Math.min(this.player.maxHp,this.player.hp+finalDmg*0.15);
+      if(executed) this.player.xp+=50;
+      // sparks
+      for(let i=0;i<5;i++) this.particles.push({x:target.x,y:target.y,vx:(Math.random()-0.5)*200,vy:(Math.random()-0.5)*200,life:0.3,color:'#ffd700'});
       if(target.hp<=0) this.killEnemy(target);
     }
-    this.particles.push({x:this.player.x+Math.cos(this.player.angle)*30,y:this.player.y+Math.sin(this.player.angle)*30,vx:Math.cos(this.player.angle)*100,vy:Math.sin(this.player.angle)*100,life:0.2,color:'#fff'});
+    this.particles.push({x:this.player.x+Math.cos(this.player.angle)*30,y:this.player.y+Math.sin(this.player.angle)*30,vx:Math.cos(this.player.angle)*120,vy:Math.sin(this.player.angle)*120,life:0.2,color:'#fff'});
   }
   usePistol(){
     if(!this.equipped.pistol){ this.ui.toast('🔫 No pistol equipped. Buy one from the Guild Merchant.'); return; }
@@ -164,12 +226,15 @@ export class Game {
   dodge(){
     if(this.mode!=='foot'||this.player.stamina<15) return;
     this.player.stamina-=15*(this.style.stamina); this.player.dodging=0.35;
+    if(this.hasSkill('shadow_strike')) this.player.shadowReady=true;
     const dx=(this.keys['d']?1:0)-(this.keys['a']?1:0), dy=(this.keys['s']?1:0)-(this.keys['w']?1:0);
     const len=Math.hypot(dx,dy)||1; this.player.vx=dx/len*380; this.player.vy=dy/len*380;
     this.audio.splash();
   }
   killEnemy(e){
-    e.dead=true; this.quests.kills++; this.player.gold+=e.gold; this.player.xp+=e.boss?100:25;
+    e.dead=true; e.deathTimer=0; this.quests.kills++; this.missionKills++; this.player.gold+=e.gold; this.player.xp+=e.boss?100:25;
+    if(this.bounty&&this.bounty.type==='kill'&&(!this.bounty.enemy||this.bounty.enemy===e.type)){ this.bounty.progress=(this.bounty.progress||0)+1; if(this.bounty.progress>=this.bounty.count) this.completeBounty(); }
+    if(e.deck && this.boarding && this.enemies.filter(x=>x.deck&&!x.dead).length===0) this.captureShip();
     this.audio.coin(); this.floaters.push({x:e.x,y:e.y-40,text:'+'+e.gold+' gold',life:1.5});
     if(this.player.xp>=this.player.level*100){ this.player.level++; this.player.maxHp+=15; this.player.hp=this.player.maxHp; this.ui.toast(`⭐ Level ${this.player.level}! Max HP up.`); }
     const m=ALL_MISSIONS[this.quests.currentIndex];
@@ -188,10 +253,10 @@ export class Game {
   fireCannons(){
     if(this.mode!=='ship'||this.ship.cannonCd>0||this.ship.reload>0) return;
     const cls=SHIP_CLASSES.find(s=>s.id===this.currentShip);
-    this.ship.cannonCd=0.8; this.audio.cannon(); this.shake=6;
-    // hit nearest hostile ship within 350
+    const gunnerBonus=this.crew.filter(c=>c==='gunner').length*0.15;
+    this.ship.cannonCd=Math.max(0.3,0.8-gunnerBonus); this.audio.cannon(); this.shake=6;
     let hit=false;
-    for(const s of this.ships){ if(s.hostile && Math.hypot(s.x-this.ship.x,s.y-this.ship.y)<380){ s.hull-=18*cls.cannons/4; hit=true; this.floaters.push({x:s.x,y:s.y-40,text:'💥 '+Math.round(18*cls.cannons/4),life:1}); if(s.hull<=0 && !s.dead){ s.dead=true; this.quests.navalKills++; this.player.gold+=200; this.ui.toast('💥 Enemy ship sunk! +200 gold'); const m=ALL_MISSIONS[this.quests.currentIndex]; if(m&&m.type==='naval'&&this.ships.filter(x=>x.hostile&&!x.dead).length<= (m.count? 5-m.count:0)) {} if(m&&m.type==='naval'&&this.quests.navalKills>=m.count) this.completeMission(); if(m&&m.type==='boss'&&m.enemy==='beast') this.completeMission(); } } }
+    for(const s of this.ships){ if(s.hostile && Math.hypot(s.x-this.ship.x,s.y-this.ship.y)<380){ const dmg=18*cls.cannons/4*this.cannonPower; s.hull-=dmg; hit=true; this.floaters.push({x:s.x,y:s.y-40,text:'💥 '+Math.round(dmg),life:1}); if(s.hull<=0 && !s.dead){ s.dead=true; this.quests.navalKills++; this.missionNavalKills++; this.player.gold+=200; this.ui.toast('💥 Enemy ship sunk! +200 gold'); const m=ALL_MISSIONS[this.quests.currentIndex]; if(m&&m.type==='naval'&&this.missionNavalKills>=m.count) this.completeMission(); if(this.bounty&&this.bounty.type==='naval'){ this.bounty.progress=(this.bounty.progress||0)+1; if(this.bounty.progress>=this.bounty.count) this.completeBounty(); } if(m&&m.type==='boss'&&m.enemy==='beast') this.completeMission(); } } }
     // also hit leviathan/beast enemies on foot? beast is ship encounter
     for(const e of this.enemies){ if(!e.dead && Math.hypot(e.x-this.ship.x,e.y-this.ship.y)<380){ e.hp-=25; if(e.hp<=0) this.killEnemy(e); hit=true; } }
     if(!hit) this.ui.toast('💨 Cannon fired — no target in range (380px). Sail closer!');
@@ -213,7 +278,24 @@ export class Game {
     } else this.advanceMission();
     this.autosave();
   }
+  completeBounty(){ if(!this.bounty) return; this.player.gold+=this.bounty.reward; this.ui.toast(`📜 Bounty complete: ${this.bounty.title} +${this.bounty.reward} gold`); this.audio.quest(); this.bounty=null; this.autosave(); }
+  boardShip(s){
+    // Boarding: weakened enemy ship -> deck fight (spawn 2 pirates at ship), win = capture
+    this.boarding=s; this.mode='foot'; this.player.x=s.x; this.player.y=s.y;
+    for(let i=0;i<2;i++){ const t=ENEMY_TYPES.pirate; this.enemies.push({x:s.x+40+i*30,y:s.y+20,hp:t.hp,maxHp:t.hp,dmg:t.dmg,speed:t.speed,gold:t.gold,color:t.color,name:'Deck Pirate',type:'pirate',atkCd:0,hitFlash:0,angle:0,deck:true}); }
+    this.ui.toast('⚔️ Boarding! Defeat the deck crew to capture this ship!');
+    this.audio.sword();
+  }
+  captureShip(){
+    if(!this.boarding) return; const s=this.boarding; s.dead=true; this.boarding=null;
+    const loot=250+Math.floor(Math.random()*200); this.player.gold+=loot; this.quests.navalKills++; this.missionNavalKills++;
+    this.ui.toast(`🏴‍☠️ Ship captured! Plundered +${loot} gold.`);
+    const m=ALL_MISSIONS[this.quests.currentIndex]; if(m&&m.type==='naval'&&this.missionNavalKills>=m.count) this.completeMission();
+    if(this.bounty&&this.bounty.type==='naval'){ this.bounty.progress=(this.bounty.progress||0)+1; if(this.bounty.progress>=this.bounty.count) this.completeBounty(); }
+    this.mode='ship'; this.player.x=this.ship.x; this.player.y=this.ship.y; this.autosave();
+  }
   advanceMission(){
+    this.missionNavalKills=0; this.missionKills=0;
     this.quests.currentIndex++;
     if(this.quests.currentIndex>=ALL_MISSIONS.length){ this.state='victory'; this.ui.showVictory(); return; }
     const next=ALL_MISSIONS[this.quests.currentIndex];
@@ -225,14 +307,15 @@ export class Game {
     this.ui.updateHUD();
   }
   autosave(){ SaveManager.save(this.slot, this.serialize()); }
-  serialize(){ return { player:this.player, inventory:this.inventory, equipped:this.equipped, shipsOwned:this.shipsOwned, currentShip:this.currentShip, ship:this.ship, reputation:this.reputation, quests:this.quests, discovered:this.discovered, decisions:this.decisions, settings:this.settings, slot:this.slot }; }
-  deserialize(s){ if(!s) return false; Object.assign(this.player,s.player); this.inventory=s.inventory; this.equipped=s.equipped; this.shipsOwned=s.shipsOwned; this.currentShip=s.currentShip; this.ship=s.ship; this.reputation=s.reputation; this.quests=s.quests; this.discovered=s.discovered||['harbour']; this.decisions=s.decisions||[]; this.settings=s.settings||this.settings; this.slot=s.slot||1; this.spawnWorld(); return true; }
+  serialize(){ const p={...this.player, lockOn:null}; return { player:p, inventory:this.inventory, equipped:this.equipped, shipsOwned:this.shipsOwned, currentShip:this.currentShip, ship:this.ship, reputation:this.reputation, quests:this.quests, discovered:this.discovered, decisions:this.decisions, settings:this.settings, slot:this.slot, swordSkills:this.swordSkills, crew:this.crew, cannonPower:this.cannonPower, laddersUsed:this.laddersUsed, wrecksLooted:this.wrecksLooted, vaultsClaimed:this.vaultsClaimed }; }
+  deserialize(s){ if(!s) return false; Object.assign(this.player,s.player); this.player.lockOn=null; this.inventory=s.inventory; this.equipped=s.equipped; this.shipsOwned=s.shipsOwned; this.currentShip=s.currentShip; this.ship=s.ship; this.reputation=s.reputation; this.quests=s.quests; this.discovered=s.discovered||['harbour']; this.decisions=s.decisions||[]; this.settings=s.settings||this.settings; this.slot=s.slot||1; this.swordSkills=s.swordSkills||[]; this.crew=s.crew||[]; this.cannonPower=s.cannonPower||1; this.laddersUsed=s.laddersUsed||[]; this.wrecksLooted=s.wrecksLooted||[]; this.vaultsClaimed=s.vaultsClaimed||[]; this.spawnWorld(); return true; }
 
   update(dt){
     this.time+=dt; this.dayTime=(this.dayTime+dt*0.005)%1;
     this.weatherTimer-=dt; if(this.weatherTimer<=0){ this.weatherTimer=20+Math.random()*20; const w=['clear','clear','windy','storm','fog']; this.weather=w[Math.floor(Math.random()*w.length)]; this.wind.speed=this.weather==='storm'?2.2:this.weather==='windy'?1.5:1; }
     this.player.attackCd=Math.max(0,this.player.attackCd-dt); this.player.comboTimer=Math.max(0,this.player.comboTimer-dt); if(this.player.comboTimer===0) this.player.combo=0;
     this.player.dodging=Math.max(0,this.player.dodging-dt);
+    this.player.swingAnim=Math.max(0,(this.player.swingAnim||0)-dt); this.player.swordTrail=Math.max(0,(this.player.swordTrail||0)-dt);
     this.player.stamina=Math.min(this.player.maxStamina,this.player.stamina+dt*22);
     this.ship.cannonCd=Math.max(0,this.ship.cannonCd-dt); this.ship.reload=Math.max(0,this.ship.reload-dt);
     this.shake=Math.max(0,this.shake-dt*10);
@@ -242,6 +325,12 @@ export class Game {
     if(this.state!=='play') return;
     if(this.mode==='foot') this.updateFoot(dt); else this.updateShip(dt);
     this.updateEnemies(dt); this.updateShips(dt);
+    // random sea encounters while sailing
+    this.encounterTimer-=dt;
+    if(this.mode==='ship' && this.encounterTimer<=0){ this.encounterTimer=40+Math.random()*40;
+      if(Math.random()<0.6){ this.ships.push({x:this.ship.x+300,y:this.ship.y+200,angle:Math.random()*6.28,speed:0.7,hull:80,maxHull:80,hostile:true,cd:0,name:'Pirate Brigantine'}); this.ui.toast('⚠️ Random encounter! Hostile ship on the horizon!'); }
+      else { const t=ENEMY_TYPES.pirate; this.enemies.push({x:this.ship.x+200,y:this.ship.y+150,hp:t.hp,maxHp:t.hp,dmg:t.dmg,speed:t.speed,gold:t.gold,color:t.color,name:t.name,type:'pirate',atkCd:0,hitFlash:0,angle:0}); this.ui.toast('⚠️ Pirates sighted nearby!'); }
+    }
     // camera
     const focus=this.mode==='foot'?this.player:this.ship;
     this.cam.x+= (focus.x - this.cam.x)*0.08; this.cam.y+= (focus.y - this.cam.y)*0.08;
@@ -261,7 +350,13 @@ export class Game {
     if(dx||dy) p.angle=Math.atan2(dy,dx);
     // swimming check: if in ocean (not on land rects) — simplified: harbour/island rects are land
     p.swimming = !this.isLand(p.x,p.y);
-    if(p.swimming){ p.hp-=dt*2; if(p.hp<=0){ p.hp=20; p.x=620; p.y=620; this.ui.toast('🌊 You nearly drowned! Washed ashore at Port Royal.'); } }
+    if(p.swimming){ // swimming drains stamina, not HP; dive with Shift for wrecks
+      p.stamina=Math.max(0,p.stamina-dt*8);
+      if(p.stamina<=0){ p.hp-=dt*10; if(p.hp<=0){ p.hp=20; p.x=620; p.y=620; p.stamina=100; this.ui.toast('🌊 You nearly drowned! Washed ashore at Port Royal.'); } }
+    }
+    // explore missions also complete on foot
+    const m=ALL_MISSIONS[this.quests.currentIndex];
+    if(m&&m.type==='explore'&&MISSION_TARGETS[m.id]){ const t=MISSION_TARGETS[m.id]; if(Math.hypot(t.x-p.x,t.y-p.y)<150) this.completeMission(); }
   }
   isLand(x,y){
     // harbour + islands as land
@@ -270,11 +365,13 @@ export class Game {
   }
   updateShip(dt){
     const s=this.ship, cls=SHIP_CLASSES.find(c=>c.id===this.currentShip)||SHIP_CLASSES[0];
+    const crewSpeed=this.crew.filter(c=>c==='sailor').length*0.05 + this.crew.filter(c=>c==='lookout').length*0.03;
     const turn=(this.keys['a']?-1:0)+(this.keys['d']?1:0);
     s.angle+=turn*1.6*cls.turn*dt*(s.speed>0?1:0.3);
-    const throttle=(this.keys['w']?1:0)-(this.keys['s']?0.5:0);
-    const maxSpeed=220*cls.speed*s.sail*this.wind.speed*(this.weather==='storm'?0.7:1);
+    const throttle=this.anchored?0:((this.keys['w']?1:0)-(this.keys['s']?0.5:0));
+    const maxSpeed=220*cls.speed*(1+crewSpeed)*s.sail*this.wind.speed*(this.weather==='storm'?0.7:1);
     s.speed+= (throttle*maxSpeed - s.speed)*dt*0.8;
+    if(this.crew.includes('medic')) s.hull=Math.min(s.maxHull,s.hull+dt*0.5);
     if(this.keys['s']&&!this.keys['w']) s.speed*=0.95;
     s.x+=Math.cos(s.angle)*s.speed*dt; s.y+=Math.sin(s.angle)*s.speed*dt;
     s.x=Math.max(30,Math.min(5200,s.x)); s.y=Math.max(30,Math.min(2200,s.y));
@@ -293,18 +390,33 @@ export class Game {
   updateEnemies(dt){
     for(const e of this.enemies){ if(e.dead) continue;
       e.hitFlash=Math.max(0,e.hitFlash-dt); e.atkCd=Math.max(0,e.atkCd-dt);
+      e.staggered=Math.max(0,(e.staggered||0)-dt); e.windup=Math.max(0,(e.windup||0)-dt);
+      if(e.staggered>0) continue; // staggered: cannot move/attack
       const focus=this.mode==='foot'?this.player:this.ship;
       const d=Math.hypot(focus.x-e.x,focus.y-e.y);
       if(d<350){
         const ang=Math.atan2(focus.y-e.y,focus.x-e.x); e.angle=ang;
         if(d>40){ e.x+=Math.cos(ang)*e.speed*60*dt; e.y+=Math.sin(ang)*e.speed*60*dt; }
-        else if(e.atkCd<=0){ e.atkCd=1.0;
-          if(this.player.blocking){ this.ui.toast('🛡️ Blocked!'); this.audio.hit(); }
+        else if(e.atkCd<=0 && e.windup<=0){ e.windup=0.4; e.atkCd=1.2; } // telegraph: flashes before striking
+        else if(e.atkCd>0 && e.windup<=0 && d<55){
+          // strike lands now
+          if(this.player.dodging>0){ this.floaters.push({x:this.player.x,y:this.player.y-40,text:'💨 Dodged!',life:0.8}); }
+          else if(this.time<this.player.parryUntil){ // PARRY!
+            e.staggered=2.0; this.audio.sword(); this.shake=5;
+            this.floaters.push({x:e.x,y:e.y-50,text:'🤺 PARRIED!',life:1.2});
+            for(let i=0;i<8;i++) this.particles.push({x:e.x,y:e.y,vx:(Math.random()-0.5)*250,vy:(Math.random()-0.5)*250,life:0.4,color:'#00d4ff'});
+            if(this.hasSkill('riposte')) this.player.riposteReady=true;
+            if(this.hasSkill('duelist_parry')) this.player.stamina=Math.min(this.player.maxStamina,this.player.stamina+20);
+            this.ui.toast('🤺 Parry! Enemy staggered — strike now!');
+          }
+          else if(this.player.blocking){ this.ui.toast('🛡️ Blocked!'); this.audio.hit(); }
           else { this.player.hp-=e.dmg*(this.equipped.clothing?0.85:1); this.audio.hit(); this.shake=4; if(this.player.hp<=0){ this.player.hp=0; this.state='dead'; this.ui.showDeath(); } }
         }
       }
     }
-    this.enemies=this.enemies.filter(e=>!e.dead||e.deathTimer===undefined);
+    // remove dead after short fade
+    for(const e of this.enemies) if(e.dead) e.deathTimer=(e.deathTimer||0)+dt;
+    this.enemies=this.enemies.filter(e=>!e.dead||(e.deathTimer||0)<1.5);
   }
   updateShips(dt){
     for(const s of this.ships){ if(s.dead) continue;
@@ -328,9 +440,10 @@ export class Game {
     // ocean
     const grad=ctx.createLinearGradient(0,0,0,H); grad.addColorStop(0,night?'#0a1a2f':'#1a4a6b'); grad.addColorStop(1,night?'#051020':'#2a7ab5');
     ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
-    // waves
+    // waves (quality affects count)
+    const waveCount=this.settings.quality==='low'?12:this.settings.quality==='medium'?25:this.settings.quality==='ultra'?60:40;
     ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=1;
-    for(let i=0;i<40;i++){ const y=((i*47+this.time*20)%H); ctx.beginPath(); ctx.moveTo(0,y); for(let x=0;x<W;x+=40) ctx.lineTo(x,y+Math.sin(x*0.02+this.time+i)*6); ctx.stroke(); }
+    for(let i=0;i<waveCount;i++){ const y=((i*47+this.time*20)%H); ctx.beginPath(); ctx.moveTo(0,y); for(let x=0;x<W;x+=40) ctx.lineTo(x,y+Math.sin(x*0.02+this.time+i)*6); ctx.stroke(); }
     if(this.weather==='storm'){ ctx.fillStyle='rgba(0,0,0,0.3)'; ctx.fillRect(0,0,W,H); ctx.strokeStyle='rgba(255,255,255,0.3)'; for(let i=0;i<20;i++){ const x=Math.random()*W,y=Math.random()*H; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-10,y+30); ctx.stroke(); } }
     if(this.weather==='fog'){ ctx.fillStyle='rgba(200,200,200,0.25)'; ctx.fillRect(0,0,W,H); }
     ctx.save();
@@ -345,28 +458,44 @@ export class Game {
     ctx.fillStyle='#8a6d3b'; for(let i=0;i<6;i++) ctx.fillRect(450+i*70,400+(i%2)*80,50,40);
     // treasures
     for(const t of this.treasures){ if(t.found) continue; ctx.fillStyle='#f1c40f'; ctx.font='24px serif'; ctx.fillText('💰',t.x-12,t.y+8); if(t.clue){ ctx.fillStyle='rgba(241,196,15,0.3)'; ctx.beginPath(); ctx.arc(t.x,t.y,30+Math.sin(this.time*3)*5,0,6.28); ctx.fill(); } }
+    // vaults, ladders, wrecks, dummy
+    const mNow=ALL_MISSIONS[this.quests.currentIndex];
+    if(mNow&&mNow.type==='collect'&&VAULTS[mNow.id]&&!this.vaultsClaimed.includes(mNow.id)){ const v=VAULTS[mNow.id]; ctx.fillStyle='#af7ac5'; ctx.font='28px serif'; ctx.fillText('🔮',v.x-14,v.y+10); ctx.fillStyle='#fff'; ctx.font='11px sans-serif'; ctx.textAlign='center'; ctx.fillText(v.name,v.x,v.y-22); ctx.textAlign='left'; }
+    for(const l of LADDERS){ ctx.fillStyle=this.laddersUsed.includes(l.name)?'#555':'#c9a227'; ctx.font='22px serif'; ctx.fillText('🪜',l.x-11,l.y+8); }
+    for(const w of WRECKS){ if(this.wrecksLooted.includes(w.name)) continue; ctx.fillStyle='rgba(255,255,255,0.5)'; ctx.font='20px serif'; ctx.fillText('🚢',w.x-10,w.y+7); }
+    ctx.fillStyle='#8a6d3b'; ctx.font='24px serif'; ctx.fillText('🎯',this.dummy.x-12,this.dummy.y+8); ctx.fillStyle='#fff'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText('Training Dummy',this.dummy.x,this.dummy.y-20); ctx.textAlign='left';
     // NPCs
     for(const n of this.npcs){ ctx.fillStyle=n.color; ctx.beginPath(); ctx.arc(n.x,n.y+Math.sin(this.time*2+n.bob)*3,14,0,6.28); ctx.fill(); ctx.fillStyle='#000'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText(n.name.split(' ').pop(),n.x,n.y-20); ctx.textAlign='left'; }
     // enemy ships
     for(const s of this.ships){ if(s.dead) continue; this.drawShip(s.x,s.y,s.angle,s.hostile?'#7b241c':'#2e4053',s.name); }
     // player ship
     this.drawShip(this.ship.x,this.ship.y,this.ship.angle, this.currentShip==='ghost'?'#aed6f1':'#6e5100', this.shipName());
-    // enemies
-    for(const e of this.enemies){ if(e.dead) continue; ctx.fillStyle=e.hitFlash>0?'#fff':e.color; ctx.beginPath(); ctx.arc(e.x,e.y,e.boss?22:14,0,6.28); ctx.fill(); ctx.fillStyle='#000'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText(e.name,e.x,e.y-26); // hp bar
+    // enemies (windup flash = incoming strike, parry it!; staggered = vulnerable)
+    for(const e of this.enemies){ if(e.dead) continue; const windup=(e.windup||0)>0, stag=(e.staggered||0)>0;
+      ctx.fillStyle=e.hitFlash>0?'#fff':windup?'#ff4444':stag?'#ffd700':e.color; ctx.beginPath(); ctx.arc(e.x,e.y,e.boss?22:14,0,6.28); ctx.fill();
+      if(windup){ ctx.strokeStyle='#ff0000'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(e.x,e.y,20+Math.sin(this.time*20)*3,0,6.28); ctx.stroke(); }
+      if(stag){ ctx.fillStyle='#ffd700'; ctx.font='14px serif'; ctx.fillText('💫',e.x-7,e.y-30); }
+      ctx.fillStyle='#000'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText(e.name,e.x,e.y-26);
       ctx.fillStyle='#333'; ctx.fillRect(e.x-20,e.y-22,40,5); ctx.fillStyle='#e74c3c'; ctx.fillRect(e.x-20,e.y-22,40*(e.hp/e.maxHp),5); ctx.textAlign='left'; }
-    // player
+    // player + sword play visuals
     if(this.mode==='foot'){ const p=this.player; ctx.fillStyle='#f39c12'; ctx.beginPath(); ctx.arc(p.x,p.y,14,0,6.28); ctx.fill(); ctx.fillStyle='#000'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center'; ctx.fillText('🏴‍☠️',p.x,p.y+4); ctx.fillText(p.name,p.x,p.y-22); ctx.textAlign='left';
-      // sword arc
-      if(p.attackCd>0.15){ ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(p.x,p.y,30,p.angle-0.8,p.angle+0.8); ctx.stroke(); }
-      if(p.blocking){ ctx.strokeStyle='#3498db'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(p.x,p.y,20,0,6.28); ctx.stroke(); }
+      // sword: blade line + swing arc + trail
+      const sword=ITEMS[this.equipped.sword]||ITEMS.rusty_sword; const reach=(sword.range||70)*0.6;
+      ctx.strokeStyle=p.riposteReady?'#00d4ff':'#e8e8e8'; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+Math.cos(p.angle)*reach,p.y+Math.sin(p.angle)*reach); ctx.stroke();
+      if(p.swingAnim>0){ const prog=1-p.swingAnim/0.25; ctx.strokeStyle='rgba(255,255,255,0.7)'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(p.x,p.y,reach,p.angle-1.2+prog*1.5,p.angle-0.4+prog*1.5); ctx.stroke(); }
+      if(p.swordTrail>0){ ctx.strokeStyle='rgba(0,212,255,0.4)'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(p.x,p.y,reach,p.angle-1.5,p.angle-0.5); ctx.stroke(); }
+      if(p.blocking){ ctx.strokeStyle=this.time<p.parryUntil?'#00d4ff':'#3498db'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(p.x,p.y,20,0,6.28); ctx.stroke(); if(this.time<p.parryUntil){ ctx.fillStyle='#00d4ff'; ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.fillText('PARRY!',p.x,p.y-30); ctx.textAlign='left'; } }
+      if(p.riposteReady){ ctx.fillStyle='#00d4ff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('🤺 RIPOSTE READY',p.x,p.y-42); ctx.textAlign='left'; }
+      if(p.lockOn&&!p.lockOn.dead){ ctx.strokeStyle='#f1c40f'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(p.lockOn.x,p.lockOn.y,18,0,6.28); ctx.stroke(); }
     }
     // particles
     for(const p of this.particles){ ctx.fillStyle=p.color; ctx.globalAlpha=p.life*2; ctx.fillRect(p.x-3,p.y-3,6,6); ctx.globalAlpha=1; }
     // floaters
     ctx.font='bold 14px sans-serif'; for(const f of this.floaters){ ctx.fillStyle='#fff'; ctx.strokeStyle='#000'; ctx.strokeText(f.text,f.x,f.y); ctx.fillText(f.text,f.x,f.y); }
-    // mission marker
+    // mission marker (per-mission target)
     const m=ALL_MISSIONS[this.quests.currentIndex];
-    if(m){ const tx=m.type==='sail'?1900:750, ty=m.type==='sail'?1500:650; ctx.fillStyle='#f1c40f'; ctx.font='20px serif'; ctx.fillText('⭐',tx,ty+Math.sin(this.time*4)*5); }
+    if(m&&MISSION_TARGETS[m.id]){ const t=MISSION_TARGETS[m.id]; ctx.fillStyle='#f1c40f'; ctx.font='20px serif'; ctx.fillText('⭐',t.x,t.y+Math.sin(this.time*4)*5); }
     ctx.restore();
     // vignette night
     if(night){ ctx.fillStyle='rgba(0,0,20,0.25)'; ctx.fillRect(0,0,W,H); }
